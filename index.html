@@ -1,0 +1,1600 @@
+<!DOCTYPE html> <!-- 宣告這是 HTML5 文件 -->
+<html lang="zh-Hant"> <!-- 設定文件語言為繁體中文 -->
+<head> <!-- 文件標頭開始 -->
+<meta charset="UTF-8"> <!-- 使用 UTF-8 編碼 -->
+<meta name="viewport" content="width=device-width, initial-scale=1"> <!-- 行動裝置視窗寬度設定 -->
+<title>湖面浮島｜three.js 低多邊形場景</title> <!-- 頁面標題 -->
+<style> /* 樣式區塊開始 */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dff3f5; } /* 清除邊距、鋪滿視窗並隱藏捲軸 */
+  canvas { display: block; } /* 移除畫布下方多餘的空白 */
+  #hint { position: fixed; right: 12px; top: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(255,255,255,0.72); color: #2b4b52; font: 14px/1.5 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; pointer-events: none; } /* 右上角操作提示，不攔截滑鼠點擊 */
+  button, input { font-family: inherit; } /* 表單元件沿用頁面字型 */
+  #panel { position: fixed; right: 12px; top: 58px; width: 292px; max-height: calc(100vh - 150px); overflow-y: auto; box-sizing: border-box; padding: 16px; border-radius: 16px; background: rgba(255,255,255,0.93); color: #2b4b52; font: 14px/1.5 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; box-shadow: 0 6px 24px rgba(20,60,70,0.25); } /* 角色設定面板 */
+  #panel h2 { margin: 0 0 8px; font-size: 18px; } /* 面板標題 */
+  #panel .row { margin: 12px 0; } /* 每一列的間距 */
+  #panel .label { display: block; margin-bottom: 4px; font-weight: 700; } /* 欄位標題 */
+  #panel input[type=text] { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #b9d3d8; border-radius: 10px; font-size: 14px; } /* 暱稱輸入框 */
+  .swatches { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } /* 色塊排列 */
+  .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #9bb7bd; cursor: pointer; } /* 色塊按鈕 */
+  .swatch.on { box-shadow: 0 0 0 3px #ff8a00; } /* 目前選取的色塊 */
+  #panel input[type=color] { width: 30px; height: 30px; padding: 0; border: none; background: none; cursor: pointer; } /* 自訂顏色選擇器 */
+  #panel .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; } /* 勾選項目 */
+  #petKinds { display: flex; gap: 16px; margin: 4px 0 0 26px; } /* 寵物種類單選 */
+  #petKinds label { cursor: pointer; } /* 單選標籤可點擊 */
+  #startBtn { width: 100%; margin-top: 8px; padding: 10px; border: none; border-radius: 12px; background: #ff8a00; color: #fff; font-weight: 700; font-size: 15px; cursor: pointer; } /* 開始探索按鈕 */
+  #openPanel { position: fixed; right: 12px; top: 58px; padding: 8px 14px; border: none; border-radius: 10px; background: rgba(255,255,255,0.88); color: #2b4b52; font-size: 14px; cursor: pointer; box-shadow: 0 2px 10px rgba(20,60,70,0.2); } /* 重新開啟面板的按鈕 */
+  .hidden { display: none !important; } /* 隱藏元素 */
+  #quiz { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(14,26,58,0.38); } /* 答題視窗的半透明背景，會擋住底下的點擊 */
+  #quizCard { width: 100%; max-width: 460px; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 20px; border-radius: 18px; background: #fff; color: #2b4b52; font: 15px/1.6 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; box-shadow: 0 10px 40px rgba(0,0,0,0.3); } /* 答題卡片 */
+  #quizTitle { color: #ff8a00; font-weight: 700; font-size: 14px; } /* 題號與地點 */
+  #quizQ { margin: 6px 0 10px; font-size: 18px; font-weight: 700; line-height: 1.5; } /* 題目文字 */
+  .opt { display: block; width: 100%; margin: 8px 0; padding: 12px 14px; border: 2px solid #cfe3e7; border-radius: 12px; background: #fff; color: inherit; font-size: 17px; text-align: left; cursor: pointer; } /* 選項按鈕 */
+  .opt:hover:not(:disabled) { border-color: #ff8a00; background: #fff6ea; } /* 滑鼠移到選項上 */
+  .opt:disabled { cursor: default; } /* 作答後的選項不可再點 */
+  .opt.right { border-color: #38d46a; background: #e3f8ea; } /* 答對的選項 */
+  .opt.wrong { border-color: #ef5350; background: #ffe6e4; } /* 答錯的選項 */
+  .opt .mark { float: right; font-weight: 700; font-size: 20px; } /* 選項右側的打勾或打叉 */
+  #quizFeedback { margin-top: 10px; font-weight: 700; } /* 回饋文字 */
+  #quizFeedback.ok { color: #1f9d4d; } /* 答對的回饋顏色 */
+  #quizFeedback.bad { color: #d8332d; font-size: 18px; } /* 答錯的回饋顏色 */
+  .quizBtns { display: flex; gap: 10px; margin-top: 14px; } /* 底部按鈕列 */
+  .quizBtns button { flex: 1; padding: 10px; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; } /* 底部按鈕共用樣式 */
+  #quizLater { background: #e8eef0; color: #2b4b52; } /* 稍後再答按鈕 */
+  #quizAction { background: #ff8a00; color: #fff; } /* 再試一次／繼續按鈕 */
+</style> <!-- 樣式區塊結束 -->
+</head> <!-- 文件標頭結束 -->
+<body> <!-- 文件主體開始 -->
+<div id="hint">方向鍵／WASD 移動　點地面或標籤走過去　滾輪縮放　N 切換日夜　C 聊天</div> <!-- 操作提示文字 -->
+<div id="panel"> <!-- 角色設定面板 -->
+<h2>角色設定</h2> <!-- 面板標題 -->
+<div class="row"> <!-- 暱稱欄位 -->
+<span class="label">暱稱</span> <!-- 欄位標題 -->
+<input id="nickname" type="text" maxlength="12" placeholder="輸入暱稱（最多 12 字）" autocomplete="off"> <!-- 暱稱輸入框 -->
+</div> <!-- 暱稱欄位結束 -->
+<div class="row"> <!-- 上衣顏色欄位 -->
+<span class="label">上衣顏色</span> <!-- 欄位標題 -->
+<div id="shirtSwatches" class="swatches"></div> <!-- 色塊由程式產生 -->
+</div> <!-- 上衣顏色欄位結束 -->
+<div class="row"> <!-- 頭髮顏色欄位 -->
+<span class="label">頭髮顏色</span> <!-- 欄位標題 -->
+<div id="hairSwatches" class="swatches"></div> <!-- 色塊由程式產生 -->
+</div> <!-- 頭髮顏色欄位結束 -->
+<div class="row"> <!-- 配件欄位 -->
+<label class="check"><input id="helmet" type="checkbox">戴帽子（安全帽）</label> <!-- 是否戴帽子 -->
+<label class="check"><input id="backpack" type="checkbox">背背包</label> <!-- 是否背背包 -->
+<label class="check"><input id="pet" type="checkbox">帶著寵物</label> <!-- 是否帶著寵物 -->
+<div id="petKinds" class="hidden"> <!-- 寵物種類（勾選寵物後才顯示） -->
+<label><input type="radio" name="petKind" value="dog" checked>小狗</label> <!-- 選擇小狗 -->
+<label><input type="radio" name="petKind" value="cat">小貓</label> <!-- 選擇小貓 -->
+</div> <!-- 寵物種類結束 -->
+</div> <!-- 配件欄位結束 -->
+<button id="startBtn" type="button">開始探索</button> <!-- 收起面板開始遊戲 -->
+</div> <!-- 角色設定面板結束 -->
+<button id="openPanel" class="hidden" type="button">角色設定</button> <!-- 面板收起後用來重新開啟 -->
+<div id="quiz" class="hidden"> <!-- 答題視窗（走進圓圈時出現） -->
+<div id="quizCard"> <!-- 答題卡片 -->
+<div id="quizTitle"></div> <!-- 題號與地點 -->
+<div id="quizQ"></div> <!-- 題目文字 -->
+<div id="quizOpts"></div> <!-- 四個選項由程式產生 -->
+<div id="quizFeedback" class="hidden"></div> <!-- 答對答錯的回饋 -->
+<div class="quizBtns"> <!-- 底部按鈕列 -->
+<button id="quizLater" type="button">稍後再答</button> <!-- 先不作答，離開圓圈後可再觸發 -->
+<button id="quizAction" type="button" class="hidden">繼續</button> <!-- 答錯時為再試一次，答對時為繼續 -->
+</div> <!-- 底部按鈕列結束 -->
+</div> <!-- 答題卡片結束 -->
+</div> <!-- 答題視窗結束 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script> <!-- 載入 p5.js，主程式以實例模式使用 -->
+<script src="mp.js"></script> <!-- 載入老師提供的多人連線函式庫 -->
+<!-- 下方 importmap 為 JSON 格式，無法放入註解：它把 "three" 對應到 CDN 上 0.160.0 版的模組檔 -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+<script type="module"> // 以 ES 模組方式撰寫主程式
+
+import * as THREE from 'three'; // 匯入 three.js 全部功能
+const SERVER_URL = 'https://cfchen58.synology.me:3443'; // 老師的全班共用多人伺服器
+
+// ===================== 基本場景 ===================== // 區段標題
+const scene = new THREE.Scene(); // 建立場景容器
+scene.background = new THREE.Color(0xdff3f5); // 背景設為極淡的青白色
+
+const renderer = new THREE.WebGLRenderer({ antialias: true }); // 建立開啟抗鋸齒的渲染器
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 限制像素比，避免高解析螢幕過度耗能
+renderer.shadowMap.enabled = true; // 啟用陰影貼圖
+renderer.shadowMap.type = THREE.PCFSoftShadowMap; // 使用柔邊（PCF Soft）陰影
+document.body.appendChild(renderer.domElement); // 把畫布放進網頁
+
+// ===================== 正交攝影機（右上方斜俯視） ===================== // 區段標題
+const VIEW = 13; // 正交視野的半高（世界單位）
+const camera = new THREE.OrthographicCamera(-VIEW, VIEW, VIEW, -VIEW, 0.1, 200); // 建立正交攝影機（邊界稍後依視窗更新）
+const TARGET = new THREE.Vector3(1, 0, -1); // 攝影機注視的場景中心點
+const CAM_OFFSET = new THREE.Vector3(26, 24, 26); // 攝影機相對注視點的固定偏移（右上方斜俯視）
+let zoomBase = 1.5; // 基礎縮放倍率（拉近一點，跟隨才有意義；滾輪可調整）
+camera.position.copy(TARGET).add(new THREE.Vector3(26, 24, 26)); // 從 +x、+y、+z 方向的右上方拉開距離
+camera.lookAt(TARGET); // 讓攝影機看向場景中心
+
+function fitCamera() { // 依視窗大小調整攝影機與渲染器
+  const aspect = window.innerWidth / window.innerHeight; // 計算視窗長寬比
+  camera.left = -VIEW * aspect; // 更新左邊界
+  camera.right = VIEW * aspect; // 更新右邊界
+  camera.top = VIEW; // 更新上邊界
+  camera.bottom = -VIEW; // 更新下邊界
+  camera.zoom = zoomBase * Math.min(1, aspect / 0.95); // 以滾輪倍率為基礎，窄螢幕時再自動縮小
+  camera.updateProjectionMatrix(); // 套用新的投影矩陣
+  renderer.setSize(window.innerWidth, window.innerHeight); // 同步畫布尺寸
+} // 結束 fitCamera
+fitCamera(); // 初始化時先執行一次
+window.addEventListener('resize', fitCamera); // 視窗尺寸改變時重新適配
+
+// ===================== 燈光與柔和陰影 ===================== // 區段標題
+const hemi = new THREE.HemisphereLight(0xffffff, 0x9fd8e0, 0.8); // 半球光：天空白、地面反射湖藍，提供柔和環境光
+scene.add(hemi); // 加入場景
+
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.7); // 暖白色平行光當作太陽
+sun.position.set(-6, 24, 14); // 太陽放在左前上方，使影子落向右後方
+sun.target.position.copy(TARGET); // 太陽照向場景中心
+scene.add(sun, sun.target); // 把太陽與其目標加入場景
+sun.castShadow = true; // 讓太陽產生陰影
+sun.shadow.mapSize.set(4096, 4096); // 高解析陰影貼圖讓邊緣更細緻
+sun.shadow.camera.left = -26; // 陰影攝影機左邊界
+sun.shadow.camera.right = 26; // 陰影攝影機右邊界
+sun.shadow.camera.top = 26; // 陰影攝影機上邊界
+sun.shadow.camera.bottom = -26; // 陰影攝影機下邊界
+sun.shadow.camera.near = 1; // 陰影攝影機近平面
+sun.shadow.camera.far = 80; // 陰影攝影機遠平面
+sun.shadow.radius = 4; // 陰影模糊半徑（柔邊程度）
+sun.shadow.bias = -0.0004; // 微調偏差，避免陰影痘痘（shadow acne）
+sun.shadow.normalBias = 0.03; // 沿法線偏移，進一步減少陰影瑕疵
+
+// ===================== 共用小工具 ===================== // 區段標題
+function mat(color) { // 建立低多邊形風格的材質
+  return new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0 }); // 平面著色、偏粗糙、非金屬
+} // 結束 mat
+
+function part(parent, geometry, material, x, y, z) { // 建立一個零件並加到父物件
+  const m = new THREE.Mesh(geometry, material); // 以幾何與材質建立網格
+  m.position.set(x, y, z); // 設定位置
+  m.castShadow = true; // 零件會投射陰影
+  m.receiveShadow = true; // 零件也接收陰影
+  parent.add(m); // 加入父物件
+  return m; // 回傳以便後續微調
+} // 結束 part
+
+// ===================== 水面 ===================== // 區段標題
+const water = new THREE.Mesh( // 建立水面網格
+  new THREE.PlaneGeometry(140, 140), // 超大平面，確保視野內看不到邊緣
+  new THREE.MeshStandardMaterial({ color: 0x9bdce6, roughness: 0.35, metalness: 0 }) // 淡湖藍色、略帶光澤
+); // 結束水面建立
+water.rotation.x = -Math.PI / 2; // 把平面轉成水平
+water.receiveShadow = true; // 水面接收影子
+scene.add(water); // 加入場景
+
+// ===================== 橘黑斜條紋貼圖 ===================== // 區段標題
+function makeStripeTexture() { // 用 Canvas 即時畫出可無縫重複的斜條紋
+  const c = document.createElement('canvas'); // 建立畫布元素
+  c.width = 128; // 畫布寬度
+  c.height = 128; // 畫布高度
+  const g = c.getContext('2d'); // 取得 2D 繪圖內容
+  g.fillStyle = '#ff8a1f'; // 底色：橘色
+  g.fillRect(0, 0, 128, 128); // 先把整張貼圖塗成橘色
+  g.fillStyle = '#1b1b1f'; // 條紋色：近黑
+  for (let k = -2; k <= 2; k++) { // 依序畫出多條斜向黑條
+    g.beginPath(); // 開始新路徑
+    g.moveTo(k * 64, 0); // 平行四邊形左上角
+    g.lineTo(k * 64 + 32, 0); // 平行四邊形右上角
+    g.lineTo(k * 64 + 160, 128); // 平行四邊形右下角（45 度斜向）
+    g.lineTo(k * 64 + 128, 128); // 平行四邊形左下角
+    g.closePath(); // 封閉路徑
+    g.fill(); // 填滿黑色條紋
+  } // 結束迴圈
+  const tex = new THREE.CanvasTexture(c); // 把畫布轉成貼圖
+  tex.wrapS = THREE.RepeatWrapping; // 水平方向重複
+  tex.wrapT = THREE.RepeatWrapping; // 垂直方向重複
+  tex.repeat.set(5, 1); // 平台側面 8 x 1.6，重複 5 x 1 讓條紋保持正方比例
+  tex.colorSpace = THREE.SRGBColorSpace; // 標示為 sRGB 色彩空間
+  tex.anisotropy = 8; // 斜視角下維持條紋清晰
+  return tex; // 回傳貼圖
+} // 結束 makeStripeTexture
+
+const stripeMat = new THREE.MeshStandardMaterial({ map: makeStripeTexture(), roughness: 0.8 }); // 平台側面的條紋材質
+
+// ===================== 平台 ===================== // 區段標題
+const PLATFORM_SIZE = 8; // 平台邊長
+const PLATFORM_H = 1.6; // 平台厚度
+const TOP_Y = 1.0; // 平台頂面高度（水面為 y = 0）
+const LAWN_Y = 1.03; // 草坪面高度（略高於平台頂面）
+const foams = []; // 收集水波圈，之後做呼吸動畫
+const obstacles = []; // 障礙物清單（樹、長椅、路燈），供碰撞使用
+const groundMeshes = []; // 可被滑鼠射線點擊的地面網格（平台、草坪、橋面）
+const PLATFORMS = []; // 平台資料 {cx, cz}
+const BRIDGES = []; // 橋資料 {cx, cz, len, along}
+const lampHeads = []; // 所有路燈的燈泡網格（晚上發光用）
+const lampLights = []; // 所有路燈的點光源（晚上照亮地面用）
+
+function makePlatform(cx, cz) { // 在 (cx, cz) 建立一塊方形平台
+  const topMat = mat(0xeaf0d2); // 平台頂面：淡奶綠色
+  const bottomMat = mat(0x3a3f4a); // 平台底面：深灰（幾乎看不到）
+  const body = part( // 建立平台主體
+    scene, // 加入場景
+    new THREE.BoxGeometry(PLATFORM_SIZE, PLATFORM_H, PLATFORM_SIZE), // 方塊幾何
+    [stripeMat, stripeMat, topMat, bottomMat, stripeMat, stripeMat], // 六面材質：+x、-x、頂、底、+z、-z
+    cx, TOP_Y - PLATFORM_H / 2, cz // 讓頂面剛好落在 TOP_Y
+  ); // 結束主體建立
+  body.name = 'platform'; // 命名方便除錯
+  groundMeshes.push(body); // 平台主體可被滑鼠射線點擊
+  PLATFORMS.push({ cx, cz }); // 記錄平台中心位置，供碰撞與路徑使用
+
+  groundMeshes.push(part(scene, new THREE.BoxGeometry(7, 0.06, 7), mat(0xcfe8b4), cx, LAWN_Y - 0.03, cz)); // 內縮的草坪層，周圍留出米色邊框，也可被點擊
+
+  const foam = new THREE.Mesh( // 平台周圍的水波白圈
+    new THREE.BoxGeometry(PLATFORM_SIZE + 1.4, 0.02, PLATFORM_SIZE + 1.4), // 比平台略大的薄板
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }) // 半透明白色，不寫入深度
+  ); // 結束水波圈建立
+  foam.position.set(cx, 0.03, cz); // 貼在水面上方一點點
+  scene.add(foam); // 加入場景
+  foams.push(foam); // 收集起來做動畫
+} // 結束 makePlatform
+
+makePlatform(-8, -4); // 平台 A：左後方
+makePlatform(4, -4); // 平台 B：右後方
+makePlatform(4, 8); // 平台 C：右前方
+makePlatform(16, 8); // 平台 D「06 市場」：位於平台 C 東側
+
+// ===================== 橋（淺綠色欄杆） ===================== // 區段標題
+function makeBridge(cx, cz, length, along) { // 建立橋；along 為 'x' 或 'z' 表示延伸方向
+  const g = new THREE.Group(); // 用群組統一擺放與旋轉
+  g.position.set(cx, 0, cz); // 群組放在橋的中心
+  if (along === 'z') g.rotation.y = Math.PI / 2; // 沿 z 軸的橋，把群組轉 90 度
+  const wood = mat(0xd9b383); // 橋面木頭色
+  const rail = mat(0xa8e6b5); // 欄杆：淺綠色
+
+  groundMeshes.push(part(g, new THREE.BoxGeometry(length, 0.3, 2.4), wood, 0, 0.89, 0)); // 橋面板（頂面高度 1.04），可被點擊
+
+  for (const side of [-1, 1]) { // 左右兩側各做一排欄杆
+    const z = side * 1.1; // 欄杆離橋中線的距離
+    for (let i = 0; i < 5; i++) { // 每側 5 根立柱
+      const x = -length / 2 + 0.15 + (i * (length - 0.3)) / 4; // 立柱沿橋均勻分佈
+      part(g, new THREE.BoxGeometry(0.16, 0.8, 0.16), rail, x, 1.44, z); // 立柱
+    } // 結束立柱迴圈
+    part(g, new THREE.BoxGeometry(length - 0.1, 0.12, 0.12), rail, 0, 1.82, z); // 上扶手橫桿
+    part(g, new THREE.BoxGeometry(length - 0.1, 0.09, 0.09), rail, 0, 1.45, z); // 下方橫桿
+  } // 結束左右側迴圈
+  scene.add(g); // 把橋加入場景
+  BRIDGES.push({ cx, cz, len: length, along }); // 記錄橋的位置與方向，供碰撞與路徑使用
+} // 結束 makeBridge
+
+makeBridge(-2, -4, 4.4, 'x'); // 橋 1：平台 A 連到平台 B（略微伸入平台邊緣）
+makeBridge(4, 2, 4.4, 'z'); // 橋 2：平台 B 連到平台 C
+makeBridge(10, 8, 4.4, 'x'); // 橋 3：平台 C 連到平台 D（市場）
+
+// ===================== 低多邊形樹 ===================== // 區段標題
+function makeTree(x, z, s) { // 在 (x, z) 種一棵縮放 s 倍的樹
+  const g = new THREE.Group(); // 樹的群組
+  g.position.set(x, LAWN_Y, z); // 站在草坪上
+  g.scale.setScalar(s); // 整體縮放
+  part(g, new THREE.CylinderGeometry(0.15, 0.22, 1.2, 6), mat(0x8a5a3b), 0, 0.6, 0); // 圓柱樹幹（6 邊形）
+  part(g, new THREE.SphereGeometry(0.95, 7, 5), mat(0x6fbf73), 0, 1.75, 0); // 主樹冠球
+  part(g, new THREE.SphereGeometry(0.7, 7, 5), mat(0x86d17f), 0.5, 2.35, 0.1); // 右上的小樹冠球
+  part(g, new THREE.SphereGeometry(0.6, 7, 5), mat(0x5fb068), -0.5, 2.1, -0.25); // 左後的小樹冠球
+  obstacles.push({ type: 'circle', x, z, r: 0.55 * s }); // 樹幹加樹冠的碰撞圓
+  scene.add(g); // 加入場景
+} // 結束 makeTree
+
+// ===================== 長椅 ===================== // 區段標題
+function makeBench(x, z, rotY) { // 在 (x, z) 放長椅，rotY 為朝向（弧度）
+  const g = new THREE.Group(); // 長椅群組
+  g.position.set(x, LAWN_Y, z); // 放在草坪上
+  g.rotation.y = rotY; // 設定朝向
+  const wood = mat(0xc98f5a); // 木板色
+  const metal = mat(0x4a4f57); // 金屬腳色
+  part(g, new THREE.BoxGeometry(1.7, 0.12, 0.55), wood, 0, 0.55, 0); // 座板
+  part(g, new THREE.BoxGeometry(1.7, 0.5, 0.1), wood, 0, 0.9, -0.23); // 椅背
+  for (const sx of [-0.75, 0.75]) { // 左右兩側
+    for (const sz of [-0.18, 0.18]) { // 前後兩側
+      part(g, new THREE.BoxGeometry(0.1, 0.5, 0.1), metal, sx, 0.25, sz); // 四隻椅腳
+    } // 結束前後迴圈
+    part(g, new THREE.BoxGeometry(0.1, 0.1, 0.55), metal, sx, 0.72, 0); // 扶手
+  } // 結束左右迴圈
+  obstacles.push({ type: 'box', x, z, hw: 0.85, hd: 0.3, rot: rotY }); // 長椅的旋轉方塊碰撞盒
+  scene.add(g); // 加入場景
+} // 結束 makeBench
+
+// ===================== 路燈 ===================== // 區段標題
+function makeLamp(x, z) { // 在 (x, z) 立一盞路燈
+  const g = new THREE.Group(); // 路燈群組
+  g.position.set(x, LAWN_Y, z); // 放在草坪上
+  const dark = mat(0x59606b); // 燈柱深灰色
+  part(g, new THREE.CylinderGeometry(0.22, 0.28, 0.2, 8), dark, 0, 0.1, 0); // 圓柱底座
+  part(g, new THREE.CylinderGeometry(0.06, 0.08, 2.3, 8), dark, 0, 1.3, 0); // 圓柱燈桿
+  const bulb = part(g, new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshStandardMaterial({ // 球形燈泡
+    color: 0xfff4c8, emissive: 0xffe08a, emissiveIntensity: 1.2, flatShading: true // 暖黃自發光
+  }), 0, 2.6, 0); // 燈泡位置
+  bulb.castShadow = false; // 燈泡本身不投影
+  lampHeads.push(bulb); // 登錄燈泡，供晚上模式發光
+  part(g, new THREE.CylinderGeometry(0.0, 0.4, 0.24, 8), dark, 0, 2.95, 0); // 圓錐形燈帽
+  const glow = new THREE.PointLight(0xffd98a, 5, 7, 2); // 暖色點光源，範圍 7
+  glow.position.set(0, 2.5, 0); // 放在燈泡位置
+  g.add(glow); // 加入路燈群組
+  lampLights.push(glow); // 登錄點光源，供晚上模式調整亮度
+  obstacles.push({ type: 'circle', x, z, r: 0.3 }); // 路燈底座的碰撞圓
+  scene.add(g); // 加入場景
+} // 結束 makeLamp
+
+// ===================== 積木小工具與街道家具 ===================== // 區段標題
+function box(parent, w, h, d, material, x, y, z) { // 方塊：寬、高、深
+  return part(parent, new THREE.BoxGeometry(w, h, d), material, x, y, z); // 包裝既有的 part，回傳網格
+} // 結束 box
+
+function cyl(parent, rTop, rBottom, h, material, x, y, z) { // 圓柱（也可做成上窄下寬的圓台）
+  return part(parent, new THREE.CylinderGeometry(rTop, rBottom, h, 10), material, x, y, z); // 10 邊形保持低多邊形感
+} // 結束 cyl
+
+function ball(parent, r, material, x, y, z) { // 球
+  return part(parent, new THREE.SphereGeometry(r, 8, 6), material, x, y, z); // 低面數球體
+} // 結束 ball
+
+function trashCan(x, z) { // 垃圾桶：圓台桶身、桶蓋、握把球與裝飾環
+  const g = new THREE.Group(); // 垃圾桶群組
+  g.position.set(x, LAWN_Y, z); // 放在草坪上
+  const body = mat(0x6b8f8a); // 桶身灰綠色
+  const lid = mat(0x4a6561); // 桶蓋深灰綠色
+  const band = mat(0xffd23f); // 裝飾環黃色
+  cyl(g, 0.27, 0.22, 0.7, body, 0, 0.35, 0); // 上寬下窄的圓台桶身
+  cyl(g, 0.285, 0.285, 0.05, band, 0, 0.5, 0); // 桶身中段的黃色環
+  cyl(g, 0.3, 0.3, 0.07, lid, 0, 0.735, 0); // 桶蓋
+  ball(g, 0.06, lid, 0, 0.8, 0); // 桶蓋上的小握把球
+  box(g, 0.2, 0.05, 0.03, mat(0x2b2b33), 0, 0.58, 0.275); // 桶身正面的投入口
+  obstacles.push({ type: 'circle', x, z, r: 0.3 }); // 垃圾桶的碰撞圓
+  scene.add(g); // 加入場景
+} // 結束 trashCan
+
+function mailbox(x, z, rotY) { // 郵筒：圓柱筒身、半圓頂、投信口與標誌；正面朝 +z
+  const g = new THREE.Group(); // 郵筒群組
+  g.position.set(x, LAWN_Y, z); // 放在草坪上
+  g.rotation.y = rotY; // 設定朝向
+  const red = mat(0xd9382f); // 郵筒紅色
+  const dark = mat(0x3a3f4a); // 底座與投信口深灰色
+  cyl(g, 0.38, 0.4, 0.12, dark, 0, 0.06, 0); // 圓柱底座
+  cyl(g, 0.32, 0.32, 1.0, red, 0, 0.62, 0); // 圓柱筒身
+  const dome = ball(g, 0.32, red, 0, 1.12, 0); // 球形頂蓋
+  dome.scale.set(1, 0.7, 1); // 壓扁成半圓頂
+  cyl(g, 0.345, 0.345, 0.06, dark, 0, 1.1, 0); // 筒身與頂蓋之間的深色環
+  box(g, 0.34, 0.07, 0.06, dark, 0, 0.95, 0.31); // 正面的投信口
+  box(g, 0.16, 0.16, 0.04, mat(0xffd23f), 0, 0.62, 0.325); // 正面的黃色郵政標誌
+  obstacles.push({ type: 'circle', x, z, r: 0.4 }); // 郵筒的碰撞圓
+  scene.add(g); // 加入場景
+} // 結束 mailbox
+
+// ===================== 市場攤位 ===================== // 區段標題
+function makeStall(x, z, rotY, color) { // 建立市場攤位：木櫃台、條紋遮陽棚與貨品；正面朝向 +z
+  const g = new THREE.Group(); // 攤位群組
+  g.position.set(x, LAWN_Y, z); // 放在草坪上
+  g.rotation.y = rotY; // 設定朝向
+  const wood = mat(0xc98f5a); // 櫃台木頭色
+  const pole = mat(0xe9e2d0); // 支柱米白色
+  part(g, new THREE.BoxGeometry(1.8, 0.8, 0.5), wood, 0, 0.4, 0.15); // 木櫃台
+  for (const sx of [-0.9, 0.9]) { // 左右兩側
+    for (const sz of [-0.3, 0.4]) { // 前後兩側
+      part(g, new THREE.BoxGeometry(0.08, 1.9, 0.08), pole, sx, 0.95, sz); // 四根支柱
+    } // 結束前後迴圈
+  } // 結束左右迴圈
+  const awning = new THREE.Group(); // 遮陽棚群組
+  awning.position.set(0, 1.95, 0.05); // 架在支柱頂端
+  awning.rotation.x = 0.12; // 前緣微微下傾
+  g.add(awning); // 掛到攤位上
+  for (let k = 0; k < 5; k++) { // 五片條紋布
+    part(awning, new THREE.BoxGeometry(0.42, 0.08, 1.3), mat(k % 2 === 0 ? color : 0xffffff), (k - 2) * 0.42, 0, 0); // 彩色與白色交錯
+  } // 結束條紋迴圈
+  [0xff5a4f, 0xffb02e, 0x7ed957].forEach((c, k) => { // 櫃台上的三顆水果
+    part(g, new THREE.SphereGeometry(0.12, 8, 6), mat(c), (k - 1) * 0.5, 0.92, 0.15); // 球形水果
+  }); // 結束水果迴圈
+  obstacles.push({ type: 'box', x, z, hw: 0.95, hd: 0.42, rot: rotY }); // 攤位的旋轉方塊碰撞盒
+  scene.add(g); // 加入場景
+} // 結束 makeStall
+
+// ===================== 擺放場景物件 ===================== // 區段標題
+makeTree(-10.3, -6.4, 1.1); // 平台 A：大樹
+makeTree(-6.0, -7.0, 0.8); // 平台 A：小樹
+makeBench(-8.4, -1.4, 0); // 平台 A：長椅
+makeLamp(-10.6, -1.6); // 平台 A：路燈
+trashCan(-7.0, -1.4); // 平台 A：長椅休憩區旁的垃圾桶（放在長椅右側）
+
+makeTree(6.5, -6.4, 1.2); // 平台 B：大樹
+mailbox(6.0, -4.2, Math.PI / 4); // 平台 B：老樹廣場的郵筒（正面斜朝向攝影機）
+makeBench(2.6, -6.8, 0); // 平台 B：長椅
+makeLamp(1.2, -1.2); // 平台 B：靠橋路燈
+makeLamp(7.0, -1.2); // 平台 B：右側路燈
+
+makeTree(1.6, 10.4, 1.0); // 平台 C：左側樹
+makeTree(6.8, 10.2, 0.9); // 平台 C：右側樹
+makeBench(6.6, 6.2, Math.PI / 2); // 平台 C：旋轉 90 度的長椅
+makeLamp(1.3, 5.3); // 平台 C：路燈
+makeStall(15, 10.8, Math.PI, 0xff7a59); // 市場：北側橘色攤位（正面朝向平台中央）
+makeStall(18.4, 10.8, Math.PI, 0x5cc8a1); // 市場：北側薄荷綠攤位
+makeStall(19.0, 7.0, -Math.PI / 2, 0xa88bff); // 市場：東側紫色攤位（正面朝西）
+makeLamp(12.8, 5.2); // 市場：靠橋路燈
+makeTree(12.9, 11.0, 0.8); // 市場：角落小樹
+
+// ===================== Q 版人物 ===================== // 區段標題
+const chibis = []; // 登錄所有人物，讓 animateWalk 統一更新
+
+function makeChibi({ // 建立 Q 版人物，參數以物件傳入（都有預設值）
+  shirtColor = 0x4f9dff, // 上衣顏色
+  hairColor = 0x3b2a20, // 頭髮顏色
+  helmet = false, // 是否戴安全帽
+  backpack = false, // 是否背背包
+  scale = 0.6, // 整體縮放（原始身高約 2.45，縮放後與長椅、樹的比例較協調）
+  x = 0, y = LAWN_Y, z = 0, // 腳底的出生位置
+  rotY = 0, // 初始朝向（弧度，0 代表面向 +z）
+  path = null // 行走路徑：{ from: Vector3, to: Vector3, speed }，null 代表站著不動
+} = {}) { // 參數解構結束
+  const g = new THREE.Group(); // 人物根群組，原點位於腳底
+  g.position.set(x, y, z); // 擺到指定位置
+  g.rotation.y = rotY; // 設定朝向
+  g.scale.setScalar(scale); // 套用整體縮放
+
+  const skin = mat(0xffdcb8); // 膚色材質
+  const shirt = mat(shirtColor); // 上衣材質（軀幹與袖子共用）
+  const pants = mat(0x3b4a6b); // 褲子材質
+  const shoe = mat(0x2b2b33); // 鞋子材質
+  const hair = mat(hairColor); // 頭髮材質
+
+  // ---- 身體：頭 1.0、身體（含腿）1.5，頭身比 1 : 1.5 ---- // 比例說明
+  part(g, new THREE.CapsuleGeometry(0.28, 0.24, 4, 10), shirt, 0, 1.1, 0); // 膠囊軀幹：總高 0.8，佔據高度 0.7 ~ 1.5
+
+  // ---- 頭部群組（球當頭） ---- // 區塊說明
+  const headG = new THREE.Group(); // 頭部群組，方便整顆頭一起擺動
+  headG.position.set(0, 1.95, 0); // 頭中心在 1.95，球半徑 0.5，與軀幹頂端略微重疊
+  g.add(headG); // 掛到人物上
+  part(headG, new THREE.SphereGeometry(0.5, 12, 10), skin, 0, 0, 0); // 球形頭部（直徑 1.0）
+  for (const ex of [-0.17, 0.17]) { // 左右兩顆眼睛
+    part(headG, new THREE.SphereGeometry(0.06, 8, 6), shoe, ex, -0.02, 0.46); // 深色小球眼睛，貼在臉的前側
+  } // 結束眼睛迴圈
+  for (const cx of [-0.3, 0.3]) { // 左右兩側腮紅
+    const blush = part(headG, new THREE.SphereGeometry(0.07, 8, 6), mat(0xff9aa2), cx, -0.14, 0.38); // 粉紅色小球腮紅
+    blush.scale.set(1, 0.6, 0.4); // 壓扁成貼在臉上的橢圓
+  } // 結束腮紅迴圈
+
+  // ---- 頭髮或安全帽 ---- // 區塊說明
+  if (helmet) { // 有戴安全帽
+    const yellow = mat(0xffd23f); // 安全帽黃色
+    part(headG, new THREE.SphereGeometry(0.57, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), yellow, 0, 0.1, 0); // 半球帽殼
+    part(headG, new THREE.CylinderGeometry(0.66, 0.66, 0.05, 18), yellow, 0, 0.1, 0); // 圓形帽簷
+    part(headG, new THREE.BoxGeometry(0.12, 0.06, 0.5), yellow, 0, 0.68, 0); // 帽頂的中央凸稜
+    for (const hx of [-0.44, 0.44]) { // 帽子兩側露出的髮絲
+      part(headG, new THREE.SphereGeometry(0.14, 8, 6), hair, hx, -0.1, -0.05); // 用小球表現側邊頭髮
+    } // 結束側髮迴圈
+  } else { // 沒戴安全帽
+    const cap = part(headG, new THREE.SphereGeometry(0.54, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, 0, 0.02, -0.02); // 半球殼頭髮
+    cap.rotation.x = -0.3; // 稍微往後仰，露出額頭
+  } // 結束頭髮判斷
+
+  // ---- 腿：掛在髖關節群組上 ---- // 區塊說明
+  const legs = []; // 收集兩個髖關節群組
+  for (const side of [-1, 1]) { // 左右兩側
+    const hip = new THREE.Group(); // 髖關節群組（旋轉的支點）
+    hip.position.set(side * 0.15, 0.7, 0); // 放在身體底部兩側
+    g.add(hip); // 掛到人物上
+    part(hip, new THREE.CapsuleGeometry(0.13, 0.44, 4, 8), pants, 0, -0.35, 0); // 膠囊大腿到小腿，總長 0.7 垂在關節下方
+    const foot = part(hip, new THREE.SphereGeometry(0.15, 8, 6), shoe, 0, -0.66, 0.06); // 球形鞋子
+    foot.scale.set(1, 0.6, 1.5); // 壓扁並拉長成鞋子形狀
+    legs.push(hip); // 收集起來
+  } // 結束腿的迴圈
+
+  // ---- 手：掛在肩關節群組上 ---- // 區塊說明
+  const arms = []; // 收集兩個肩關節群組
+  for (const side of [-1, 1]) { // 左右兩側
+    const shoulder = new THREE.Group(); // 肩關節群組（旋轉的支點）
+    shoulder.position.set(side * 0.38, 1.38, 0); // 放在軀幹上端兩側
+    shoulder.rotation.z = side * 0.08; // 手臂微微外張
+    g.add(shoulder); // 掛到人物上
+    part(shoulder, new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), shirt, 0, -0.26, 0); // 膠囊手臂，頂端在肩膀
+    part(shoulder, new THREE.SphereGeometry(0.09, 8, 6), skin, 0, -0.55, 0); // 球形的手
+    arms.push(shoulder); // 收集起來
+  } // 結束手的迴圈
+
+  // ---- 背包 ---- // 區塊說明
+  if (backpack) { // 有背背包
+    const bagMat = mat(0xe8647a); // 背包主色
+    part(g, new THREE.BoxGeometry(0.52, 0.6, 0.22), bagMat, 0, 1.1, -0.38); // 背包本體，貼在背後
+    part(g, new THREE.BoxGeometry(0.36, 0.22, 0.08), mat(0xb84a5e), 0, 0.95, -0.52); // 背包前口袋
+    for (const sx of [-0.15, 0.15]) { // 左右兩條肩帶
+      part(g, new THREE.BoxGeometry(0.07, 0.5, 0.04), bagMat, sx, 1.15, 0.255); // 肩帶繞到胸前
+    } // 結束肩帶迴圈
+  } // 結束背包判斷
+
+  g.userData = { legs, arms, headG, path, phase: Math.random() * 6.28 }; // 存放動畫需要的資料
+  chibis.push(g); // 登錄到人物清單
+  scene.add(g); // 加入場景
+  return g; // 回傳人物，方便外部再調整
+} // 結束 makeChibi
+
+// 讓所有「有路徑」的人物邊走邊擺動手腳；t 為經過的秒數 // 函式說明
+function animateWalk(t) { // 每一幀呼叫一次
+  const SWING = 0.7; // 手腳最大擺動角度（弧度，約 40 度）
+  const STEP_RATE = 7; // 擺動頻率（弧度／秒）
+  for (const c of chibis) { // 逐一處理每個人物
+    const u = c.userData; // 取出動畫資料
+    if (!u.path) continue; // 站著不動的人物不用處理
+    const s = Math.sin(t * STEP_RATE + u.phase) * SWING; // 用 sin 算出目前的擺動角
+    u.legs[0].rotation.x = s; // 第一隻腿往前（或後）擺
+    u.legs[1].rotation.x = -s; // 另一隻腿反向擺
+    u.arms[0].rotation.x = -s; // 同側的手與腿反向，形成自然步態
+    u.arms[1].rotation.x = s; // 另一隻手反向
+    u.headG.rotation.z = Math.sin(t * STEP_RATE * 0.5 + u.phase) * 0.05; // 頭部隨步伐輕輕左右晃
+
+    const { from, to, speed } = u.path; // 取出路徑起點、終點與速度
+    const len = from.distanceTo(to); // 路徑長度
+    const p = (t * speed) / len + u.phase; // 沿路徑前進的進度（含起始偏移）
+    const m = ((p % 2) + 2) % 2; // 0~2 循環：前半段去程、後半段回程
+    const k = m < 1 ? m : 2 - m; // 轉成 0→1→0 的來回比例
+    c.position.lerpVectors(from, to, k); // 依比例內插出位置
+    c.position.y += Math.abs(Math.sin(t * STEP_RATE + u.phase)) * 0.04; // 每一步輕微上下彈跳
+    const heading = Math.atan2(to.x - from.x, to.z - from.z) + (m < 1 ? 0 : Math.PI); // 去程朝向終點，回程轉 180 度
+    let d = heading - c.rotation.y; // 與目前朝向的角度差
+    d = Math.atan2(Math.sin(d), Math.cos(d)); // 正規化到 -π ~ π，取最短轉向
+    c.rotation.y += d * 0.15; // 平滑轉身而不是瞬間翻轉
+  } // 結束人物迴圈
+} // 結束 animateWalk
+
+// ---- 擺放人物 ---- // 區塊說明
+makeChibi({ // 人物 1：戴安全帽、背背包，走過橋 1
+  shirtColor: 0xff7a59, hairColor: 0x3b2a20, helmet: true, backpack: true, // 橘紅上衣、深褐髮
+  path: { from: new THREE.Vector3(-7, 1.04, -4), to: new THREE.Vector3(2.2, 1.04, -4), speed: 1.6 } // 從平台 A 走到平台 B
+}); // 結束人物 1
+makeChibi({ // 人物 2：不戴帽、背背包，走過橋 2
+  shirtColor: 0x5cc8a1, hairColor: 0xf2b94b, backpack: true, // 薄荷綠上衣、金髮
+  path: { from: new THREE.Vector3(4, 1.04, -2.2), to: new THREE.Vector3(4, 1.04, 6.2), speed: 1.4 } // 從平台 B 走到平台 C
+}); // 結束人物 2
+makeChibi({ // 人物 3：站在平台 C 上看風景
+  shirtColor: 0xa88bff, hairColor: 0xc0392b, x: 3.6, z: 8.6, rotY: Math.PI // 紫色上衣、紅髮、面向橋的方向
+}); // 結束人物 3
+
+// ===================== 可行走區域與碰撞 ===================== // 區段標題
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi); // 數值夾限小工具
+const PLAYER_R = 0.25; // 角色的碰撞半徑
+const EDGE_MARGIN = 0.3; // 平台邊緣內縮距離，避免腳踩出平台
+const BRIDGE_HALF_W = 0.85; // 橋面可走的半寬（扣掉欄杆）
+const SPEED = 3.4; // 移動速度（單位／秒）
+const WALK_RATE = 7; // 走路擺動頻率（弧度／秒）
+const PLAYER_Y = 1.04; // 角色腳底高度（與橋面等高）
+
+const walkRects = []; // 所有可行走的矩形 {minX, maxX, minZ, maxZ}
+for (const p of PLATFORMS) { // 先加入每塊平台
+  walkRects.push({ minX: p.cx - 4 + EDGE_MARGIN, maxX: p.cx + 4 - EDGE_MARGIN, minZ: p.cz - 4 + EDGE_MARGIN, maxZ: p.cz + 4 - EDGE_MARGIN }); // 平台內縮後的範圍
+} // 結束平台迴圈
+for (const b of BRIDGES) { // 再加入每座橋
+  const hx = b.along === 'x' ? b.len / 2 + 0.3 : BRIDGE_HALF_W; // 橋在 x 方向的半長（兩端略伸入平台以確保相連）
+  const hz = b.along === 'x' ? BRIDGE_HALF_W : b.len / 2 + 0.3; // 橋在 z 方向的半長
+  walkRects.push({ minX: b.cx - hx, maxX: b.cx + hx, minZ: b.cz - hz, maxZ: b.cz + hz }); // 橋的可走範圍
+} // 結束橋迴圈
+
+function nearestWalkable(x, z) { // 回傳可行走區域中離 (x, z) 最近的點，貼著邊界走時就會自然滑動
+  let best = null; // 目前最近的點
+  let bd = Infinity; // 目前最小的距離平方
+  for (const r of walkRects) { // 逐一檢查每個矩形
+    const cx = clamp(x, r.minX, r.maxX); // 把 x 夾進矩形
+    const cz = clamp(z, r.minZ, r.maxZ); // 把 z 夾進矩形
+    const d = (cx - x) ** 2 + (cz - z) ** 2; // 與原位置的距離平方
+    if (d < bd) { bd = d; best = { x: cx, z: cz }; } // 更新最近點
+  } // 結束矩形迴圈
+  return best; // 回傳最近點
+} // 結束 nearestWalkable
+
+function pushOut(pos) { // 把 pos 推出所有障礙物；回傳最後一次接觸的法線，沒碰到則為 null
+  let hit = null; // 接觸法線
+  for (const o of obstacles) { // 逐一檢查每個障礙物
+    if (o.type === 'circle') { // 圓形障礙（樹、路燈）
+      const dx = pos.x - o.x; // 角色相對障礙的 x 差
+      const dz = pos.z - o.z; // 角色相對障礙的 z 差
+      const d = Math.hypot(dx, dz); // 兩者中心距離
+      const minD = o.r + PLAYER_R; // 不得小於的最短距離
+      if (d < minD) { // 發生重疊
+        const nx = d > 1e-6 ? dx / d : 1; // 推出方向的 x（剛好重合時任選一方向）
+        const nz = d > 1e-6 ? dz / d : 0; // 推出方向的 z
+        pos.x = o.x + nx * minD; // 沿法線推到圓外
+        pos.z = o.z + nz * minD; // 沿法線推到圓外
+        hit = { x: nx, z: nz }; // 記錄法線
+      } // 結束重疊判斷
+    } else { // 旋轉方塊障礙（長椅）
+      const c = Math.cos(o.rot); // 方塊旋轉角的餘弦
+      const s = Math.sin(o.rot); // 方塊旋轉角的正弦
+      const dx = pos.x - o.x; // 世界座標下的相對位置 x
+      const dz = pos.z - o.z; // 世界座標下的相對位置 z
+      const lx = dx * c - dz * s; // 轉到方塊局部座標 x
+      const lz = dx * s + dz * c; // 轉到方塊局部座標 z
+      const qx = clamp(lx, -o.hw, o.hw); // 方塊上離角色最近點的 x
+      const qz = clamp(lz, -o.hd, o.hd); // 方塊上離角色最近點的 z
+      const ex = lx - qx; // 最近點到角色的向量 x
+      const ez = lz - qz; // 最近點到角色的向量 z
+      const d = Math.hypot(ex, ez); // 最近距離
+      if (d < PLAYER_R) { // 發生重疊
+        let nlx, nlz, newLx, newLz; // 局部座標下的法線與新位置
+        if (d > 1e-6) { // 角色中心在方塊外
+          nlx = ex / d; nlz = ez / d; // 法線指向外側
+          newLx = qx + nlx * PLAYER_R; newLz = qz + nlz * PLAYER_R; // 推到剛好相距一個半徑
+        } else { // 角色中心落在方塊內
+          const px = o.hw - Math.abs(lx); // 離 x 方向邊界的深度
+          const pz = o.hd - Math.abs(lz); // 離 z 方向邊界的深度
+          if (px < pz) { nlx = Math.sign(lx) || 1; nlz = 0; newLx = nlx * (o.hw + PLAYER_R); newLz = lz; } // 沿 x 軸推出
+          else { nlz = Math.sign(lz) || 1; nlx = 0; newLz = nlz * (o.hd + PLAYER_R); newLx = lx; } // 沿 z 軸推出
+        } // 結束內外判斷
+        pos.x = o.x + newLx * c + newLz * s; // 轉回世界座標 x
+        pos.z = o.z - newLx * s + newLz * c; // 轉回世界座標 z
+        hit = { x: nlx * c + nlz * s, z: -nlx * s + nlz * c }; // 法線也轉回世界座標
+      } // 結束重疊判斷
+    } // 結束障礙類型判斷
+  } // 結束障礙迴圈
+  return hit; // 回傳接觸法線
+} // 結束 pushOut
+
+function settle(pos) { // 把位置修正到合法範圍（在平台或橋上，且不在障礙物內）
+  let hit = null; // 接觸法線
+  for (let i = 0; i < 3; i++) { // 反覆修正幾次，處理「推出障礙又出界」的情況
+    const n = nearestWalkable(pos.x, pos.z); // 先夾回可行走區域
+    pos.x = n.x; pos.z = n.z; // 套用
+    const h = pushOut(pos); // 再推出障礙物
+    if (h) hit = h; else break; // 沒碰到障礙就不用再修正
+  } // 結束修正迴圈
+  const n = nearestWalkable(pos.x, pos.z); // 最後再夾回一次，確保不會站在水上
+  pos.x = n.x; pos.z = n.z; // 套用
+  return hit; // 回傳接觸法線
+} // 結束 settle
+
+// ===================== 路徑規劃（平台與橋組成的路網） ===================== // 區段標題
+function regionOf(x, z) { // 判斷點在哪個區域：平台（p）或橋（b）
+  for (let i = 0; i < PLATFORMS.length; i++) { // 先檢查平台
+    const p = PLATFORMS[i]; // 取出平台
+    if (Math.abs(x - p.cx) <= 4.05 && Math.abs(z - p.cz) <= 4.05) return { type: 'p', i }; // 落在平台範圍內
+  } // 結束平台迴圈
+  for (let i = 0; i < BRIDGES.length; i++) { // 再檢查橋
+    const r = walkRects[PLATFORMS.length + i]; // 橋的可走矩形（排在平台矩形之後）
+    if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) return { type: 'b', i }; // 落在橋上
+  } // 結束橋迴圈
+  return null; // 都不在（理論上不會發生）
+} // 結束 regionOf
+
+const sameRegion = (a, b) => !!a && !!b && a.type === b.type && a.i === b.i; // 判斷兩個區域是否相同
+
+const nodes = []; // 路網節點：每座橋的兩端各一個
+const edges = []; // 路網連線：節點索引配對
+BRIDGES.forEach((b, bi) => { // 逐座橋建立兩端節點
+  const h = b.len / 2 + 0.7; // 節點離橋中心的距離（落在鄰近平台內側）
+  const p1 = b.along === 'x' ? { x: b.cx - h, z: b.cz } : { x: b.cx, z: b.cz - h }; // 橋的起端節點
+  const p2 = b.along === 'x' ? { x: b.cx + h, z: b.cz } : { x: b.cx, z: b.cz + h }; // 橋的末端節點
+  p1.region = regionOf(p1.x, p1.z); // 記錄起端所屬平台
+  p2.region = regionOf(p2.x, p2.z); // 記錄末端所屬平台
+  nodes.push(p1, p2); // 加入節點清單
+  edges.push([2 * bi, 2 * bi + 1]); // 兩端節點以橋相連
+}); // 結束橋迴圈
+
+function planRoute(a, b) { // 規劃 a 到 b 的路徑，回傳途經點陣列（含終點）；找不到則回傳 null
+  const pts = nodes.concat([a, b]); // 節點加上起點、終點
+  const S = nodes.length; // 起點的索引
+  const T = S + 1; // 終點的索引
+  const adj = pts.map(() => []); // 每個點的相鄰清單
+  const link = (i, j) => { // 在兩點間建立雙向連線
+    const w = Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z); // 以直線距離當權重
+    adj[i].push([j, w]); adj[j].push([i, w]); // 雙向加入
+  }; // 結束 link
+  edges.forEach(([i, j]) => link(i, j)); // 橋的連線
+  for (let i = 0; i < nodes.length; i++) { // 同一平台上的節點互相連通
+    for (let j = i + 1; j < nodes.length; j++) { // 配對另一個節點
+      if (sameRegion(nodes[i].region, nodes[j].region)) link(i, j); // 同平台就連線
+    } // 結束內層迴圈
+  } // 結束外層迴圈
+  const rS = regionOf(a.x, a.z); // 起點所在區域
+  const rT = regionOf(b.x, b.z); // 終點所在區域
+  const attach = (idx, r) => { // 把起點或終點接到路網
+    if (!r) return; // 區域未知就不接
+    for (let n = 0; n < nodes.length; n++) { // 檢查每個節點
+      const onSamePlatform = r.type === 'p' && sameRegion(r, nodes[n].region); // 與節點在同一平台
+      const onThisBridge = r.type === 'b' && Math.floor(n / 2) === r.i; // 或在節點所屬的那座橋上
+      if (onSamePlatform || onThisBridge) link(idx, n); // 符合就連線
+    } // 結束節點迴圈
+  }; // 結束 attach
+  attach(S, rS); // 接上起點
+  attach(T, rT); // 接上終點
+  if (sameRegion(rS, rT)) link(S, T); // 起終點在同一區域就可直走
+  const dist = pts.map(() => Infinity); // 到各點的最短距離
+  const prev = pts.map(() => -1); // 最短路徑上的前一點
+  const done = pts.map(() => false); // 是否已確定最短距離
+  dist[S] = 0; // 起點距離為 0
+  for (let it = 0; it < pts.length; it++) { // Dijkstra 最短路徑演算法
+    let u = -1; // 本輪要處理的點
+    for (let i = 0; i < pts.length; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i; // 找出距離最小且未處理的點
+    if (u < 0 || dist[u] === Infinity) break; // 沒有可達的點就結束
+    done[u] = true; // 標記為已處理
+    for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; } // 鬆弛相鄰點
+  } // 結束 Dijkstra
+  if (dist[T] === Infinity) return null; // 終點不可達
+  const route = []; // 路徑結果
+  for (let i = T; i !== S; i = prev[i]) route.unshift(pts[i]); // 從終點倒著回溯到起點
+  return route; // 回傳途經點
+} // 結束 planRoute
+
+// ===================== 玩家角色與點擊標記 ===================== // 區段標題
+let player = makeChibi({ shirtColor: 0x3d8bfd, hairColor: 0x2a1a12, backpack: true, y: PLAYER_Y }); // 建立可操控的角色（let：之後會依角色設定重建）
+const ppos = new THREE.Vector3(4, PLAYER_Y, -3); // 玩家的邏輯位置（先算碰撞，再同步到模型）
+player.position.copy(ppos); // 把模型放到起始位置
+obstacles.push({ type: 'circle', x: 3.6, z: 8.6, r: 0.3 }); // 站著的人物 3 也視為障礙物
+
+let route = []; // 目前自動行走的途經點
+let stuckT = 0; // 自動行走被卡住的累積時間
+let blend = 0; // 走路動作的混合量（0 站立、1 全速擺動）
+let walkPhase = 0; // 走路擺動的相位
+const camFocus = new THREE.Vector3(ppos.x, 0.8, ppos.z); // 攝影機的注視點（平滑追隨玩家）
+const camDir = new THREE.Vector3(); // 暫存攝影機朝向
+const fwd = new THREE.Vector3(); // 螢幕「上方」在地面上的方向
+const right = new THREE.Vector3(); // 螢幕「右方」在地面上的方向
+const moveDir = new THREE.Vector3(); // 本幀的移動方向
+
+const marker = new THREE.Mesh( // 點擊目的地的標記環
+  new THREE.RingGeometry(0.25, 0.4, 24), // 環形幾何
+  new THREE.MeshBasicMaterial({ color: 0xff7a59, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }) // 橘色半透明材質
+); // 結束標記建立
+marker.rotation.x = -Math.PI / 2; // 把環躺平在地面
+marker.visible = false; // 一開始先隱藏
+scene.add(marker); // 加入場景
+
+// ===================== 集章點 ===================== // 區段標題
+const FONT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif'; // p5 文字使用的字型
+const STAMP_Y = 1.045; // 圓圈貼地高度（略高於草坪與橋面）
+const STAMP_R = 0.8; // 圓圈的視覺半徑
+const STAMP_TRIGGER = 0.7; // 角色中心進入此半徑內就蓋章
+const ORANGE = 0xff8a00; // 亮橘色
+const GREEN = 0x38d46a; // 蓋章後的綠色
+
+const stamps = [ // 6 個集章點：名稱、位置與說明
+  { name: '長椅休憩區', x: -8.4, z: -2.9, desc: '這張木長椅是浮島上最安靜的角落，旁邊的垃圾桶讓這裡保持乾淨，累了就坐下來看看湖面的波光。' }, // 平台 A
+  { name: '迎風橋', x: -2, z: -4, desc: '淺綠色欄杆的木橋連接兩塊平台，橋下就是淡湖藍色的湖水，走在上面特別涼爽。' }, // 橋 1
+  { name: '老樹廣場', x: 4.6, z: -5.0, desc: '圓圓的樹冠是島上最醒目的地標，旁邊的紅色郵筒隨時能寄出一封明信片，樹蔭下很適合集合與聊天。' }, // 平台 B
+  { name: '路燈步道', x: 2.4, z: 6.0, desc: '暖黃色的路燈照亮橋頭，傍晚走過這段步道，心情會特別平靜。' }, // 平台 C 靠橋側
+  { name: '湖心觀景台', x: 4.2, z: 10.6, desc: '這裡是平台 C 靠水邊的角落，回頭可以望見整座浮島與木橋，是拍照留念的好地方。' }, // 平台 C 遠端
+  { name: '市場', x: 16.2, z: 7.6, desc: '三座條紋遮陽棚下擺滿水果與手作小物，這裡是浮島上最熱鬧的地方，走累了也能在攤位旁逛逛。' } // 平台 D「06 市場」
+]; // 結束 stamps
+
+const stampObjs = stamps.map((s, i) => { // 為每個集章點建立地上的圓圈
+  const g = new THREE.Group(); // 圓圈群組（方便整體縮放）
+  g.position.set(s.x, STAMP_Y, s.z); // 貼在地面上
+  const fillMat = new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 0, depthWrite: false }); // 橘色圓面：一開始完全透明（空心圓），答對後變成不透明（實心圓）
+  const ringMat = new THREE.MeshBasicMaterial({ color: ORANGE, transparent: true, opacity: 1, depthWrite: false }); // 不透明亮橘色圓環
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(STAMP_R, 40), fillMat); // 圓面
+  const ring = new THREE.Mesh(new THREE.RingGeometry(STAMP_R * 0.78, STAMP_R, 48), ringMat); // 圓環
+  disc.rotation.x = -Math.PI / 2; // 圓面躺平
+  ring.rotation.x = -Math.PI / 2; // 圓環躺平
+  ring.position.y = 0.002; // 圓環略高於圓面，避免重疊閃爍
+  g.add(disc, ring); // 加入群組
+  scene.add(g); // 加入場景
+  return { g, fillMat, ringMat, stamped: false, wrong: false, armed: true, t0: 0 }; // 回傳場景物件與狀態：是否答對、最近一次是否答錯、是否可再次觸發出題
+}); // 結束 stampObjs
+
+let stampCount = 0; // 已蓋章數量
+let firstTryCount = 0; // 第一次作答就答對的題數
+const remoteModels = new Map(); // 儲存其他玩家的遠端角色模型
+let infoIdx = -1; // 目前顯示說明的集章點索引
+let infoUntil = 0; // 說明顯示到的時間（秒）
+let completeAt = -1; // 全部集滿的時間（秒），-1 代表尚未完成
+const labelRects = []; // 本幀標籤的螢幕矩形，供點擊與滑鼠移入判斷
+const confetti = []; // 彩帶粒子清單
+const _v = new THREE.Vector3(); // 投影用的暫存向量
+
+function toScreen(x, y, z) { // 把世界座標投影成螢幕像素座標
+  _v.set(x, y, z).project(camera); // 投影到標準化裝置座標
+  return { x: (_v.x * 0.5 + 0.5) * window.innerWidth, y: (-_v.y * 0.5 + 0.5) * window.innerHeight }; // 轉成像素
+} // 結束 toScreen
+
+function wrapText(p, str, maxW) { // 逐字量寬度做換行（p5 預設不會替中文斷行）
+  const lines = []; // 換行後的每一行
+  let cur = ''; // 目前這一行
+  for (const ch of str) { // 逐字處理
+    if (p.textWidth(cur + ch) > maxW) { lines.push(cur); cur = ch; } // 放不下就換行
+    else cur += ch; // 放得下就接在後面
+  } // 結束逐字迴圈
+  if (cur) lines.push(cur); // 加入最後一行
+  return lines; // 回傳所有行
+} // 結束 wrapText
+
+function walkToStamp(i) { // 讓角色走向第 i 個集章點
+  if (!stampObjs[i].stamped && !quizOpen && Math.hypot(ppos.x - stamps[i].x, ppos.z - stamps[i].z) < STAMP_TRIGGER) { openQuiz(i); return; } // 已站在圓圈內且尚未答對：直接出題
+  const target = { x: stamps[i].x, z: stamps[i].z }; // 目的地為圓圈中心
+  settle(target); // 修正到可站立的位置
+  const r = planRoute({ x: ppos.x, z: ppos.z }, target); // 規劃經過橋的路徑
+  route = r || [target]; // 找不到路徑就嘗試直走
+  stuckT = 0; // 重設卡住計時
+  marker.visible = false; // 圓圈本身就是目標，不另外顯示標記環
+} // 結束 walkToStamp
+
+function spawnConfetti(p) { // 全部集滿時灑出彩帶
+  const cols = [[255, 138, 0], [56, 212, 106], [255, 214, 64], [90, 170, 255], [255, 120, 160]]; // 彩帶顏色
+  for (let n = 0; n < 110; n++) { // 產生 110 片
+    confetti.push({ x: p.random(p.width), y: p.random(-p.height * 0.6, 0), vx: p.random(-30, 30), vy: p.random(120, 260), s: p.random(8, 14), rot: p.random(6.28), vr: p.random(-6, 6), ph: p.random(6.28), col: p.random(cols) }); // 位置、速度、大小、旋轉與顏色
+  } // 結束迴圈
+} // 結束 spawnConfetti
+
+function drawOverlay(p, t, dt) { // 用 p5 在 three.js 畫面上方繪製 2D 介面
+  const W = window.innerWidth; // 視窗寬度
+  const H = window.innerHeight; // 視窗高度
+  const ctx = p.drawingContext; // 原生 2D 繪圖內容（用來加陰影）
+  p.clear(); // 清成透明，露出底下的 three.js 畫面
+  p.noStroke(); // 預設不描邊
+  p.textFont(FONT); // 使用繁體中文字型
+  labelRects.length = 0; // 清空上一幀的標籤矩形
+  let hovering = false; // 滑鼠是否在某個標籤上
+
+  // ---- 白色膠囊標籤（編號＋名稱） ---- // 區塊說明
+  stamps.forEach((s, i) => { // 逐一繪製每個標籤
+    const done = stampObjs[i].stamped; // 是否已答對
+    const wrong = stampObjs[i].wrong && !done; // 最近一次作答是否答錯
+    const top = toScreen(s.x, STAMP_Y + 2.3, s.z); // 標籤錨點（圓圈正上方）
+    const gnd = toScreen(s.x, STAMP_Y, s.z); // 圓圈中心的螢幕位置
+    const bob = done ? 0 : Math.sin(t * 2.2 + i) * 3; // 未蓋章的標籤輕輕上下浮動
+    p.textSize(15); // 標籤文字大小
+    p.textStyle(p.NORMAL); // 一般字重
+    const tw = p.textWidth(s.name); // 名稱寬度
+    const h = 34; // 膠囊高度
+    const w = 8 + 24 + 8 + tw + 16; // 膠囊寬度：邊距＋編號圓＋間距＋文字＋邊距
+    const x = top.x - w / 2; // 膠囊左上角 x
+    const y = top.y - h + bob; // 膠囊左上角 y（錨點在膠囊底部）
+    const hover = p.mouseX >= x && p.mouseX <= x + w && p.mouseY >= y && p.mouseY <= y + h; // 滑鼠是否在膠囊上
+    if (hover) hovering = true; // 記錄滑鼠移入狀態
+
+    p.stroke(255, 255, 255, 200); // 連接線顏色
+    p.strokeWeight(2); // 連接線粗細
+    p.line(top.x, y + h, gnd.x, gnd.y); // 從膠囊底部拉一條線到地上的圓圈
+    p.noStroke(); // 關閉描邊
+
+    ctx.shadowColor = 'rgba(20, 60, 70, 0.28)'; // 設定陰影顏色
+    ctx.shadowBlur = 10; // 陰影模糊
+    ctx.shadowOffsetY = 3; // 陰影下移
+    p.fill(255, 255, 255, 250); // 膠囊白色
+    p.rect(x, y, w, h, h / 2); // 圓角半徑為高度一半，就是膠囊形
+    ctx.shadowBlur = 0; // 關閉陰影，避免影響後面的圖形
+    ctx.shadowOffsetY = 0; // 還原陰影位移
+
+    if (hover) { p.noFill(); p.stroke(255, 138, 0); p.strokeWeight(2); p.rect(x, y, w, h, h / 2); p.noStroke(); } // 滑鼠移入時加橘色外框
+
+    p.fill(done ? p.color(56, 212, 106) : wrong ? p.color(235, 77, 75) : p.color(255, 138, 0)); // 編號圓：答對綠色、答錯紅色、尚未作答橘色
+    p.circle(x + 8 + 12, y + h / 2, 24); // 繪製編號圓
+    p.fill(255); // 編號文字白色
+    p.textAlign(p.CENTER, p.CENTER); // 置中對齊
+    p.textStyle(p.BOLD); // 編號用粗體
+    p.textSize(14); // 編號字級
+    p.text(done ? '✓' : wrong ? '✗' : String(i + 1), x + 8 + 12, y + h / 2 + 1); // 答對顯示勾、答錯顯示叉，否則顯示編號
+    p.fill(43, 75, 82); // 名稱深青色
+    p.textAlign(p.LEFT, p.CENTER); // 靠左對齊
+    p.textStyle(p.NORMAL); // 名稱用一般字重
+    p.textSize(15); // 名稱字級
+    p.text(s.name, x + 8 + 24 + 8, y + h / 2 + 1); // 繪製名稱
+    labelRects.push({ i, x, y, w, h }); // 記錄矩形供點擊判斷
+  }); // 結束標籤迴圈
+  renderer.domElement.style.cursor = hovering ? 'pointer' : 'default'; // 滑鼠移到標籤上時顯示手指游標
+
+  // ---- 玩家頭上的暱稱標籤 ---- // 區塊說明
+  if (profile.name) { // 有輸入暱稱才顯示
+    const nt = toScreen(ppos.x, player.position.y + 1.95, ppos.z); // 角色頭頂上方的螢幕位置
+    p.textSize(14); // 暱稱字級
+    p.textStyle(p.BOLD); // 粗體
+    const nw = p.textWidth(profile.name) + 22; // 標籤寬度
+    const nh = 26; // 標籤高度
+    p.fill(43, 75, 82, 225); // 深青色半透明底
+    p.rect(nt.x - nw / 2, nt.y - nh / 2, nw, nh, nh / 2); // 膠囊形底板
+    p.fill(255); // 白色文字
+    p.textAlign(p.CENTER, p.CENTER); // 置中對齊
+    p.text(profile.name, nt.x, nt.y + 1); // 繪製暱稱
+  } // 結束暱稱標籤
+  remoteModels.forEach((model) => { // 顯示其他玩家的暱稱標籤
+    const name = model.userData.remoteName || '玩家'; // 取得遠端暱稱
+    const nt = toScreen(model.position.x, model.position.y + 1.95, model.position.z); // 計算遠端角色頭頂位置
+    p.textSize(14); // 設定暱稱字級
+    p.textStyle(p.BOLD); // 設定粗體
+    const nw = p.textWidth(name) + 22; // 設定標籤寬度
+    const nh = 26; // 設定標籤高度
+    p.fill(43, 75, 82, 225); // 使用深青色半透明底
+    p.rect(nt.x - nw / 2, nt.y - nh / 2, nw, nh, nh / 2); // 繪製膠囊形底板
+    p.fill(255); // 使用白色文字
+    p.textAlign(p.CENTER, p.CENTER); // 文字置中
+    p.text(name, nt.x, nt.y + 1); // 繪製遠端暱稱
+  }); // 結束遠端暱稱標籤
+
+  // ---- 左上角：集章進度 ---- // 區塊說明
+  const allDone = stampCount === stamps.length; // 是否全部集滿
+  p.fill(255, 255, 255, 238); // 面板白色
+  p.rect(12, 12, 244, 70, 14); // 進度面板
+  p.fill(43, 75, 82); // 文字深青色
+  p.textAlign(p.LEFT, p.CENTER); // 靠左對齊
+  p.textStyle(p.BOLD); // 粗體
+  p.textSize(15); // 標題字級
+  p.text('答題進度', 28, 33); // 標題
+  p.textAlign(p.RIGHT, p.CENTER); // 靠右對齊
+  p.textSize(18); // 數字字級
+  p.fill(allDone ? p.color(31, 157, 77) : p.color(255, 138, 0)); // 完成時綠色，否則橘色
+  p.text(allDone ? '挑戰完成！' : stampCount + ' / ' + stamps.length, 240, 33); // 進度數字或完成字樣
+  for (let i = 0; i < stamps.length; i++) { // 每一題一格
+    const o = stampObjs[i]; // 對應的集章點
+    const cx = 39 + i * 34; // 格子中心 x
+    p.fill(o.stamped ? p.color(56, 212, 106) : o.wrong ? p.color(235, 77, 75) : p.color(232, 236, 238)); // 答對綠色、答錯紅色、尚未作答淺灰
+    p.circle(cx, 61, 22); // 格子圓形
+    if (o.stamped || o.wrong) { p.fill(255); p.textAlign(p.CENTER, p.CENTER); p.textStyle(p.BOLD); p.textSize(13); p.text(o.stamped ? '✓' : '✗', cx, 62); } // 答對畫打勾、答錯畫打叉
+  } // 結束章格迴圈
+
+  // ---- 下方：地點說明 ---- // 區塊說明
+  if (infoIdx >= 0 && t < infoUntil) { // 還在顯示時間內
+    const s = stamps[infoIdx]; // 目前地點
+    const fade = Math.min(1, (infoUntil - t) / 0.5); // 最後 0.5 秒淡出
+    const pw = Math.min(560, W - 24); // 面板寬度
+    p.textStyle(p.NORMAL); // 內文用一般字重
+    p.textSize(15); // 內文字級
+    const lines = wrapText(p, s.desc, pw - 40); // 依寬度手動換行
+    const ph = 20 + 26 + lines.length * 22 + 14; // 面板高度：上邊距＋標題＋內文＋下邊距
+    const px = (W - pw) / 2; // 面板左上角 x（置中）
+    const py = H - ph - 20; // 面板左上角 y（貼近下緣）
+    ctx.shadowColor = 'rgba(20, 60, 70, 0.25)'; // 陰影顏色
+    ctx.shadowBlur = 14; // 陰影模糊
+    p.fill(255, 255, 255, 245 * fade); // 面板白色（含淡出）
+    p.rect(px, py, pw, ph, 16); // 說明面板
+    ctx.shadowBlur = 0; // 關閉陰影
+    p.fill(31, 157, 77, 255 * fade); // 標題綠色
+    p.textAlign(p.LEFT, p.CENTER); // 靠左對齊
+    p.textStyle(p.BOLD); // 標題粗體
+    p.textSize(17); // 標題字級
+    p.text('答對了　' + (infoIdx + 1) + '. ' + s.name, px + 20, py + 28); // 標題
+    p.fill(43, 75, 82, 255 * fade); // 內文深青色
+    p.textStyle(p.NORMAL); // 內文一般字重
+    p.textSize(15); // 內文字級
+    lines.forEach((ln, k) => p.text(ln, px + 20, py + 20 + 26 + k * 22 + 11)); // 逐行繪製內文
+  } // 結束說明面板
+
+  // ---- 完成訊息與彩帶 ---- // 區塊說明
+  if (completeAt >= 0) { // 已全部集滿
+    const el = t - completeAt; // 完成後經過的秒數
+    if (el < 6) { // 前 6 秒顯示大卡片
+      const a = el < 0.4 ? el / 0.4 : el > 5 ? 1 - (el - 5) : 1; // 淡入與淡出的透明度
+      const sc = el < 0.4 ? 0.8 + 0.2 * (el / 0.4) : 1; // 出現時由小放大
+      const cw = Math.min(380, W - 24); // 卡片寬度
+      p.push(); // 保存繪圖狀態
+      p.translate(W / 2, H * 0.3); // 移到卡片中心
+      p.scale(sc); // 套用縮放
+      p.fill(255, 255, 255, 250 * a); // 卡片白色
+      p.rect(-cw / 2, -70, cw, 140, 20); // 卡片本體
+      p.fill(31, 157, 77, 255 * a); // 標題綠色
+      p.textAlign(p.CENTER, p.CENTER); // 置中對齊
+      p.textStyle(p.BOLD); // 粗體
+      p.textSize(36); // 大標題字級
+      p.text('全部答對！', 0, -16); // 完成標題
+      p.fill(43, 75, 82, 255 * a); // 副標深青色
+      p.textStyle(p.NORMAL); // 一般字重
+      p.textSize(16); // 副標字級
+      p.text(stamps.length + ' 題全部答對，你是數學小達人！', 0, 30); // 副標（題數依集章點自動計算）
+      p.pop(); // 還原繪圖狀態
+    } // 結束大卡片
+    for (let k = confetti.length - 1; k >= 0; k--) { // 更新並繪製彩帶（倒著跑方便移除）
+      const c = confetti[k]; // 取出一片彩帶
+      c.y += c.vy * dt; // 往下掉
+      c.x += (c.vx + Math.sin(t * 3 + c.ph) * 40) * dt; // 左右飄動
+      c.rot += c.vr * dt; // 旋轉
+      if (c.y > H + 20) { confetti.splice(k, 1); continue; } // 掉出畫面就移除
+      p.push(); // 保存繪圖狀態
+      p.translate(c.x, c.y); // 移到彩帶位置
+      p.rotate(c.rot); // 旋轉
+      p.fill(c.col[0], c.col[1], c.col[2]); // 彩帶顏色
+      p.rect(-c.s / 2, -c.s / 4, c.s, c.s / 2); // 長方形彩帶
+      p.pop(); // 還原繪圖狀態
+    } // 結束彩帶迴圈
+  } // 結束完成訊息
+} // 結束 drawOverlay
+
+// ===================== 滑鼠點擊（Raycaster）與滾輪 ===================== // 區段標題
+const raycaster = new THREE.Raycaster(); // 射線投射器
+const ndc = new THREE.Vector2(); // 標準化裝置座標（-1 ~ 1）
+renderer.domElement.addEventListener('pointerdown', (e) => { // 點擊或觸控畫面時
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 先取消輸入框焦點，讓鍵盤回到遊戲
+  const lab = labelRects.find((r) => e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h); // 先檢查是否點到 p5 畫的標籤
+  if (lab) { walkToStamp(lab.i); return; } // 點到標籤：走向該集章點，不再做地面射線
+  ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); // 把螢幕座標轉成 NDC
+  raycaster.setFromCamera(ndc, camera); // 從攝影機穿過點擊位置發射射線
+  const hits = raycaster.intersectObjects(groundMeshes, false); // 只檢查平台、草坪與橋面
+  if (!hits.length) return; // 點到水面或空白處就忽略
+  const target = { x: hits[0].point.x, z: hits[0].point.z }; // 取最近的交點當目的地
+  settle(target); // 修正到可站立的位置（避開障礙物）
+  const r = planRoute({ x: ppos.x, z: ppos.z }, target); // 規劃經過橋的路徑
+  route = r || [target]; // 找不到路徑就嘗試直走
+  stuckT = 0; // 重設卡住計時
+  marker.position.set(target.x, 1.07, target.z); // 把標記放在目的地
+  marker.visible = true; // 顯示標記
+}); // 結束 pointerdown
+
+window.addEventListener('wheel', (e) => { // 滾輪縮放
+  zoomBase = clamp(zoomBase * (e.deltaY > 0 ? 0.9 : 1.1), 0.8, 2.6); // 依滾動方向調整倍率並限制範圍
+  fitCamera(); // 套用新的縮放
+}, { passive: true }); // 結束 wheel
+
+// ===================== 寵物（小狗／小貓，會沿著玩家的足跡跟隨） ===================== // 區段標題
+let pet = null; // 目前的寵物群組（沒有寵物時為 null）
+const trail = []; // 玩家走過的足跡（寵物依序追著足跡走，因此也能跟著過橋）
+let petStuck = 0; // 寵物被卡住的累積時間
+let petBlend = 0; // 寵物走路動作的混合量
+let petPhase = 0; // 寵物走路擺動的相位
+
+function disposeObject(obj) { // 釋放一個物件底下所有網格的幾何與材質
+  obj.traverse((o) => { // 逐一走訪子物件
+    if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } // 釋放 GPU 資源
+  }); // 結束走訪
+} // 結束 disposeObject
+
+function makePet(kind) { // 用方塊、圓柱、球拼出寵物，面朝 +z；kind 為 'dog' 或 'cat'
+  const g = new THREE.Group(); // 寵物群組
+  const dog = kind === 'dog'; // 是否為小狗
+  const fur = mat(dog ? 0xc98f5a : 0x9aa3b0); // 毛色：小狗棕色、小貓灰色
+  const light = mat(dog ? 0xf3e3c3 : 0xf4f4f4); // 淺色部位（口鼻、爪子）
+  const dark = mat(dog ? 0x5a3b26 : 0x4a4f57); // 深色部位（耳朵、鼻子、眼睛）
+  box(g, 0.28, 0.26, 0.56, fur, 0, 0.36, 0); // 身體
+
+  const legs = []; // 四條腿的關節群組，順序為：前左、前右、後左、後右
+  for (const sz of [0.2, -0.2]) { // 先前排再後排
+    for (const sx of [-0.09, 0.09]) { // 左右兩側
+      const hip = new THREE.Group(); // 腿的關節群組
+      hip.position.set(sx, 0.26, sz); // 放在身體底部四角
+      g.add(hip); // 掛到身體上
+      box(hip, 0.08, 0.26, 0.08, fur, 0, -0.13, 0); // 腿
+      box(hip, 0.09, 0.04, 0.11, light, 0, -0.25, 0.01); // 淺色爪子
+      legs.push(hip); // 收集起來
+    } // 結束左右迴圈
+  } // 結束前後迴圈
+
+  const head = new THREE.Group(); // 頭部群組
+  head.position.set(0, 0.52, 0.3); // 放在身體前上方
+  g.add(head); // 掛到身體上
+  ball(head, 0.16, fur, 0, 0, 0); // 球形頭
+  for (const ex of [-0.07, 0.07]) { // 左右眼睛
+    ball(head, 0.025, dark, ex, 0.03, 0.14); // 深色小球眼睛
+  } // 結束眼睛迴圈
+  if (dog) { // 小狗的臉
+    box(head, 0.13, 0.09, 0.11, light, 0, -0.04, 0.15); // 方形淺色口鼻
+    ball(head, 0.03, dark, 0, -0.01, 0.21); // 黑鼻頭
+    for (const sx of [-1, 1]) { // 左右垂耳
+      const ear = box(head, 0.07, 0.15, 0.04, dark, sx * 0.12, 0.08, 0); // 深色耳朵
+      ear.rotation.z = -sx * 0.35; // 耳朵向外垂
+    } // 結束耳朵迴圈
+  } else { // 小貓的臉
+    ball(head, 0.055, light, 0, -0.05, 0.13); // 淺色口鼻
+    ball(head, 0.022, dark, 0, -0.03, 0.18); // 小鼻頭
+    for (const sx of [-1, 1]) { // 左右尖耳
+      const ear = cyl(head, 0, 0.055, 0.13, fur, sx * 0.09, 0.16, 0); // 圓錐形耳朵
+      ear.rotation.z = -sx * 0.2; // 耳朵稍微外傾
+    } // 結束耳朵迴圈
+  } // 結束臉部判斷
+
+  const tail = new THREE.Group(); // 尾巴群組（用來左右搖擺）
+  tail.position.set(0, 0.44, -0.28); // 放在身體後端
+  g.add(tail); // 掛到身體上
+  if (dog) { // 小狗尾巴：短而翹
+    const t1 = box(tail, 0.05, 0.05, 0.22, fur, 0, 0.06, -0.08); // 方塊尾巴
+    t1.rotation.x = 0.7; // 尾端翹起
+  } else { // 小貓尾巴：細長
+    const t1 = cyl(tail, 0.025, 0.03, 0.36, fur, 0, 0.14, -0.1); // 圓柱尾巴
+    t1.rotation.x = -0.6; // 向後上方傾斜
+  } // 結束尾巴判斷
+
+  g.userData = { legs, tail, dog }; // 存放動畫需要的資料
+  return g; // 回傳寵物
+} // 結束 makePet
+
+function rebuildPet() { // 依目前設定重建寵物（開關或種類改變時呼叫）
+  if (pet) { scene.remove(pet); disposeObject(pet); pet = null; } // 先移除舊寵物
+  trail.length = 0; // 清空足跡
+  if (!profile.pet) return; // 沒勾選寵物就結束
+  pet = makePet(profile.petKind); // 建立新寵物
+  const sp = { x: ppos.x - Math.sin(player.rotation.y) * 0.9, z: ppos.z - Math.cos(player.rotation.y) * 0.9 }; // 出生在玩家身後
+  settle(sp); // 修正到可站立的位置
+  pet.position.set(sp.x, PLAYER_Y, sp.z); // 放到出生點
+  pet.rotation.y = player.rotation.y; // 朝向與玩家一致
+  scene.add(pet); // 加入場景
+} // 結束 rebuildPet
+
+function updatePet(dt, t) { // 每幀更新寵物：沿足跡跟隨、走路動畫、搖尾巴
+  if (!pet) return; // 沒有寵物就略過
+  const last = trail[trail.length - 1]; // 最新的足跡
+  if (!last || Math.hypot(ppos.x - last.x, ppos.z - last.z) > 0.2) { // 玩家離上一個足跡超過 0.2 就留下新足跡
+    trail.push({ x: ppos.x, z: ppos.z }); // 記錄足跡
+    if (trail.length > 240) trail.shift(); // 足跡太長就丟掉最舊的
+  } // 結束留足跡
+  if (Math.hypot(pet.position.x - ppos.x, pet.position.z - ppos.z) > 10) { // 距離過遠（例如被卡住）就直接傳送到玩家身邊
+    const sp = { x: ppos.x, z: ppos.z }; // 傳送位置
+    settle(sp); // 修正位置
+    pet.position.set(sp.x, PLAYER_Y, sp.z); // 瞬移
+    trail.length = 0; // 清空足跡
+  } // 結束傳送判斷
+
+  let moved = 0; // 本幀實際移動距離
+  if (trail.length > 4) { // 足跡多於 4 個（約 0.8 單位）才前進，確保保持一小段距離
+    const tg = trail[0]; // 追的目標足跡
+    const dx = tg.x - pet.position.x; // 到目標的 x 距離
+    const dz = tg.z - pet.position.z; // 到目標的 z 距離
+    const d = Math.hypot(dx, dz); // 直線距離
+    if (d < 0.12) { // 抵達這個足跡
+      trail.shift(); // 換追下一個
+    } else { // 還沒到
+      const sp = SPEED * (trail.length > 12 ? 1.7 : 1.1); // 落後太多時加速追上
+      const st = Math.min(sp * dt, d); // 本幀步長
+      const np = { x: pet.position.x + (dx / d) * st, z: pet.position.z + (dz / d) * st }; // 預計的新位置
+      settle(np); // 沿邊滑動並避開障礙物
+      moved = Math.hypot(np.x - pet.position.x, np.z - pet.position.z); // 實際移動距離
+      pet.position.x = np.x; // 更新 x
+      pet.position.z = np.z; // 更新 z
+      petStuck = moved < st * 0.25 ? petStuck + dt : 0; // 幾乎沒前進就累積卡住時間
+      if (petStuck > 0.5) { trail.shift(); petStuck = 0; } // 卡太久就略過這個足跡
+      let a = Math.atan2(dx, dz) - pet.rotation.y; // 目標朝向與目前朝向的差
+      a = Math.atan2(Math.sin(a), Math.cos(a)); // 正規化，取最短轉向
+      pet.rotation.y += a * (1 - Math.exp(-dt * 12)); // 平滑轉身
+    } // 結束前進判斷
+  } // 結束足跡判斷
+
+  const moving = moved > 1e-4; // 這一幀有沒有移動
+  petBlend += ((moving ? 1 : 0) - petBlend) * (1 - Math.exp(-dt * 10)); // 平滑切換站立與走路
+  if (moving) petPhase += dt * 11; // 寵物步伐較快
+  const u = pet.userData; // 取出動畫資料
+  const s = Math.sin(petPhase) * 0.7 * petBlend; // 腿的擺動角度
+  u.legs[0].rotation.x = s; // 前左腿
+  u.legs[3].rotation.x = s; // 後右腿（與前左同步，形成對角步伐）
+  u.legs[1].rotation.x = -s; // 前右腿
+  u.legs[2].rotation.x = -s; // 後左腿
+  u.tail.rotation.y = Math.sin(t * (u.dog ? 10 : 3)) * 0.5; // 小狗快速搖尾、小貓慢慢擺尾
+  pet.position.y = PLAYER_Y + Math.abs(Math.sin(petPhase)) * 0.03 * petBlend; // 走路時輕微彈跳
+} // 結束 updatePet
+
+// ===================== 角色設定（暱稱、顏色、帽子、背包、寵物） ===================== // 區段標題
+const SHIRT_COLORS = [0x3d8bfd, 0xff5a4f, 0xff7a59, 0xffd166, 0x5cc8a1, 0xa88bff, 0xff8fb8, 0xf4f4f4, 0x2b2b33]; // 上衣色票
+const HAIR_COLORS = [0x2a1a12, 0x1a1a1a, 0x8a5a3b, 0xf2b94b, 0xc0392b, 0xcfd4da, 0x3b6fd8, 0xff8fb8]; // 頭髮色票
+const profile = { name: '小旅人', shirt: 0x3d8bfd, hair: 0x2a1a12, helmet: false, backpack: true, pet: false, petKind: 'dog' }; // 角色設定的預設值
+const STORE_KEY = 'floatingIslandProfile'; // 本機儲存的鍵名
+const hex = (n) => '#' + n.toString(16).padStart(6, '0'); // 把數字顏色轉成 CSS 色碼
+
+try { Object.assign(profile, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (err) { /* 沒有儲存或無法讀取就沿用預設值 */ } // 讀回上次的設定
+profile.name = String(profile.name || '').slice(0, 12); // 暱稱最多 12 個字
+if (!Number.isInteger(profile.shirt)) profile.shirt = 0x3d8bfd; // 上衣色異常時還原預設
+if (!Number.isInteger(profile.hair)) profile.hair = 0x2a1a12; // 髮色異常時還原預設
+profile.helmet = !!profile.helmet; // 轉成布林值
+profile.backpack = !!profile.backpack; // 轉成布林值
+profile.pet = !!profile.pet; // 轉成布林值
+if (profile.petKind !== 'cat') profile.petKind = 'dog'; // 寵物種類只允許狗或貓
+
+const panelEl = document.getElementById('panel'); // 設定面板
+const openBtn = document.getElementById('openPanel'); // 重新開啟面板的按鈕
+const nickEl = document.getElementById('nickname'); // 暱稱輸入框
+const helmetEl = document.getElementById('helmet'); // 帽子勾選框
+const backpackEl = document.getElementById('backpack'); // 背包勾選框
+const petEl = document.getElementById('pet'); // 寵物勾選框
+const petKindsEl = document.getElementById('petKinds'); // 寵物種類區塊
+
+function rebuildPlayer() { // 依設定重建玩家角色（保留位置與朝向）
+  const rotY = player.rotation.y; // 記住目前朝向
+  scene.remove(player); // 從場景移除舊角色
+  const idx = chibis.indexOf(player); // 在人物清單中的位置
+  if (idx >= 0) chibis.splice(idx, 1); // 從清單移除
+  disposeObject(player); // 釋放舊角色資源
+  player = makeChibi({ shirtColor: profile.shirt, hairColor: profile.hair, helmet: profile.helmet, backpack: profile.backpack, x: ppos.x, y: PLAYER_Y, z: ppos.z, rotY }); // 以新設定建立角色
+} // 結束 rebuildPlayer
+
+function syncUI() { // 讓面板上的選取狀態與設定一致
+  for (const [id, key] of [['shirtSwatches', 'shirt'], ['hairSwatches', 'hair']]) { // 上衣與頭髮兩組色塊
+    const holder = document.getElementById(id); // 色塊容器
+    holder.querySelectorAll('.swatch').forEach((b) => b.classList.toggle('on', Number(b.dataset.color) === profile[key])); // 標示目前選取的色塊
+    holder.querySelector('input[type=color]').value = hex(profile[key]); // 同步自訂顏色選擇器
+  } // 結束兩組色塊
+  helmetEl.checked = profile.helmet; // 同步帽子
+  backpackEl.checked = profile.backpack; // 同步背包
+  petEl.checked = profile.pet; // 同步寵物
+  petKindsEl.classList.toggle('hidden', !profile.pet); // 有勾寵物才顯示種類選項
+  document.querySelector('input[name=petKind][value=' + profile.petKind + ']').checked = true; // 同步寵物種類
+} // 結束 syncUI
+
+function applyProfile() { // 外觀設定改變時：更新面板、儲存、重建角色與寵物
+  syncUI(); // 更新面板狀態
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(profile)); } catch (err) { /* 無法儲存時忽略 */ } // 存到本機
+  rebuildPlayer(); // 重建玩家角色
+  rebuildPet(); // 重建寵物
+} // 結束 applyProfile
+
+function buildSwatches(id, colors, key) { // 產生一組色塊按鈕，外加自訂顏色選擇器
+  const holder = document.getElementById(id); // 色塊容器
+  colors.forEach((c) => { // 逐一建立色塊
+    const b = document.createElement('button'); // 建立按鈕
+    b.type = 'button'; // 避免觸發表單送出
+    b.className = 'swatch'; // 套用色塊樣式
+    b.style.background = hex(c); // 設定顏色
+    b.dataset.color = c; // 記錄顏色數值
+    b.title = hex(c); // 滑鼠懸停顯示色碼
+    b.addEventListener('click', () => { profile[key] = c; b.blur(); applyProfile(); }); // 點擊後套用並取消焦點（避免鍵盤被面板吃掉）
+    holder.appendChild(b); // 加入容器
+  }); // 結束色塊迴圈
+  const inp = document.createElement('input'); // 自訂顏色選擇器
+  inp.type = 'color'; // 顏色輸入類型
+  inp.title = '自訂顏色'; // 提示文字
+  inp.addEventListener('input', () => { profile[key] = parseInt(inp.value.slice(1), 16); applyProfile(); }); // 選色時即時套用
+  inp.addEventListener('change', () => inp.blur()); // 選完後取消焦點
+  holder.appendChild(inp); // 加入容器
+} // 結束 buildSwatches
+
+buildSwatches('shirtSwatches', SHIRT_COLORS, 'shirt'); // 建立上衣色塊
+buildSwatches('hairSwatches', HAIR_COLORS, 'hair'); // 建立頭髮色塊
+nickEl.value = profile.name; // 把暱稱填入輸入框
+nickEl.addEventListener('input', () => { // 輸入暱稱時
+  profile.name = nickEl.value.trim().slice(0, 12); // 去除前後空白並限制 12 字
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(profile)); } catch (err) { /* 無法儲存時忽略 */ } // 存到本機
+}); // 結束暱稱輸入
+nickEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') nickEl.blur(); }); // 按 Enter 結束輸入，讓方向鍵回到遊戲
+nickEl.addEventListener('blur', () => { if (MP.joined) MP.rename(profile.name); }); // 離開暱稱輸入框時更新伺服器暱稱
+helmetEl.addEventListener('change', () => { profile.helmet = helmetEl.checked; helmetEl.blur(); applyProfile(); }); // 切換帽子
+backpackEl.addEventListener('change', () => { profile.backpack = backpackEl.checked; backpackEl.blur(); applyProfile(); }); // 切換背包
+petEl.addEventListener('change', () => { profile.pet = petEl.checked; petEl.blur(); applyProfile(); }); // 切換寵物
+document.querySelectorAll('input[name=petKind]').forEach((r) => { // 寵物種類單選
+  r.addEventListener('change', () => { profile.petKind = r.value; r.blur(); applyProfile(); }); // 切換小狗或小貓
+}); // 結束寵物種類
+document.getElementById('startBtn').addEventListener('click', () => { // 按「開始探索」
+  panelEl.classList.add('hidden'); // 收起面板
+  openBtn.classList.remove('hidden'); // 顯示重新開啟按鈕
+  nickEl.blur(); // 取消輸入焦點
+  const look = Math.max(0, SHIRT_COLORS.indexOf(profile.shirt)); // 角色編號改用上衣色票索引
+  MP.connect(SERVER_URL, { name: profile.name || '玩家', look, room: '' }); // 連線到全班共用伺服器
+  MP.send('profile', { look }); // 送出角色外觀資料供其他玩家程式擴充使用
+}); // 結束開始按鈕
+openBtn.addEventListener('click', () => { // 按「角色設定」
+  panelEl.classList.remove('hidden'); // 展開面板
+  openBtn.classList.add('hidden'); // 隱藏按鈕
+}); // 結束重新開啟按鈕
+applyProfile(); // 以儲存的（或預設的）設定建立角色與寵物
+MP.on('status', (status, message) => { console.log('[多人連線]', status, message); }); // 顯示多人伺服器連線狀態
+MP.on('rank', (ranking) => { console.log('[排行榜]', ranking); }); // 接收伺服器排行榜資料
+MP.on('chat', (message) => { console.log('[聊天]', message.name + '：' + message.text); }); // 接收伺服器聊天資料
+MP.onMessage('profile', (data, sender) => { console.log('[角色外觀]', sender, data); }); // 接收其他玩家的自訂角色資料
+MP.on('players', (list) => { // 同步伺服器傳來的所有玩家
+  const activeIds = new Set(); // 記錄目前仍在線的玩家 ID
+  list.forEach((remote) => { //逐一處理玩家資料
+    if (remote.me) return; // 本機角色沿用原有模型，不建立遠端複本
+    activeIds.add(remote.id); // 記錄這位玩家仍在線
+    let model = remoteModels.get(remote.id); // 取得既有遠端角色模型
+    if (!model) { // 第一次看到這位玩家
+      const look = Number.isInteger(remote.look) ? remote.look : 0; // 讀取角色編號
+      const shirtColor = SHIRT_COLORS[look] || SHIRT_COLORS[0]; // 用角色編號選擇上衣顏色
+      model = makeChibi({ shirtColor, hairColor: 0x2a1a12, y: PLAYER_Y, x: remote.x, z: remote.z, rotY: remote.r }); // 建立遠端角色
+      remoteModels.set(remote.id, model); // 存入遠端角色集合
+    } // 結束新玩家建立
+    model.position.set(remote.x, PLAYER_Y, remote.z); // 更新遠端角色位置
+    model.rotation.y = remote.r; // 更新遠端角色面向
+    model.userData.remoteName = remote.name; // 保存遠端玩家暱稱供畫面標籤使用
+  }); // 結束玩家迴圈
+  for (const [id, model] of remoteModels.entries()) { // 清除已離線的遠端角色
+    if (activeIds.has(id)) continue; // 仍在線就保留
+    scene.remove(model); // 從場景移除角色
+    disposeObject(model); //釋放角色資源
+    const index = chibis.indexOf(model); // 取得人物清單索引
+    if (index >= 0) chibis.splice(index, 1); // 從人物清單移除
+    remoteModels.delete(id); // 從遠端角色集合移除
+  } // 結束離線清除
+}); // 結束玩家同步
+
+// ===================== 數學題（五年級整數四則運算） ===================== // 區段標題
+const QUESTIONS = [ // 與 stamps 同順序的 6 題選擇題；opts 第一個是正解（顯示時會隨機打亂）
+  { q: '長椅休憩區有 3 張長椅，每張坐 8 位同學，另外還有 15 位同學站著。一共有多少位同學？', opts: ['39', '26', '69', '24'], ans: 0, exp: '先算乘法：3 × 8 = 24，再加站著的 15 位：24 + 15 = 39。' }, // 第 1 題：先乘後加
+  { q: '迎風橋長 96 公尺，小明每分鐘走 12 公尺，走完整座橋要幾分鐘？', opts: ['8', '84', '108', '9'], ans: 0, exp: '96 ÷ 12 = 8，所以要走 8 分鐘。' }, // 第 2 題：除法
+  { q: '老樹廣場有 24 棵樹，每棵樹每週要澆 125 公升的水，一週共要澆多少公升？', opts: ['3000', '300', '3100', '2400'], ans: 0, exp: '24 × 125 = 24 × 100 + 24 × 25 = 2400 + 600 = 3000。' }, // 第 3 題：三位數乘法
+  { q: '路燈步道的密碼是 （45 − 18） × 4 + 6 ÷ 2 的答案，是多少？', opts: ['111', '57', '114', '117'], ans: 0, exp: '括號先算：45 − 18 = 27；再算乘除：27 × 4 = 108、6 ÷ 2 = 3；最後相加：108 + 3 = 111。' }, // 第 4 題：含括號的混合運算
+  { q: '湖心觀景台有 84 張照片，平均分給 6 位同學後，每人再加洗 5 張。每位同學現在有幾張？', opts: ['19', '9', '70', '83'], ans: 0, exp: '84 ÷ 6 = 14，再加洗 5 張：14 + 5 = 19。' }, // 第 5 題：先除後加
+  { q: '市場裡一袋蘋果 120 元，小華買了 5 袋，付 1000 元，應該找回多少元？', opts: ['400', '600', '880', '520'], ans: 0, exp: '5 袋共 120 × 5 = 600 元，1000 − 600 = 400，應找回 400 元。' } // 第 6 題：乘法再減法
+]; // 結束 QUESTIONS
+
+let quizOpen = false; // 是否正在答題
+let quizIdx = -1; // 目前題目對應的集章點索引
+let quizOrder = []; // 目前選項的顯示順序（存放原始選項索引）
+let quizLocked = false; // 這一次是否已作答（避免連點）
+let quizMode = 'none'; // 作答後底部按鈕的作用：retry 重答、next 繼續
+const solvedQueue = []; // 剛答對的集章點，交給 p5 主迴圈處理
+let showInfoFor = -1; // 關閉答題視窗後要顯示地點說明的集章點
+
+const quizEl = document.getElementById('quiz'); // 答題視窗外層
+const quizTitleEl = document.getElementById('quizTitle'); // 題號與地點
+const quizQEl = document.getElementById('quizQ'); // 題目文字
+const quizOptsEl = document.getElementById('quizOpts'); // 選項容器
+const quizFbEl = document.getElementById('quizFeedback'); // 答對答錯的回饋
+const quizLaterEl = document.getElementById('quizLater'); // 「稍後再答」按鈕
+const quizActionEl = document.getElementById('quizAction'); // 「再試一次／繼續」按鈕
+
+function shuffledIndexes(n) { // 回傳 0 ~ n-1 的隨機排列
+  const a = [...Array(n).keys()]; // 先建立 0 ~ n-1
+  for (let i = n - 1; i > 0; i--) { // Fisher-Yates 洗牌
+    const j = Math.floor(Math.random() * (i + 1)); // 隨機挑一個位置
+    [a[i], a[j]] = [a[j], a[i]]; // 交換
+  } // 結束洗牌
+  return a; // 回傳排列
+} // 結束 shuffledIndexes
+
+function renderQuiz() { // 依目前題目與選項順序重畫答題視窗
+  const qd = QUESTIONS[quizIdx]; // 目前題目資料
+  quizTitleEl.textContent = '第 ' + (quizIdx + 1) + ' 題・' + stamps[quizIdx].name; // 題號與地點
+  quizQEl.textContent = qd.q; // 題目
+  quizOptsEl.textContent = ''; // 清空舊選項
+  quizOrder.forEach((orig, k) => { // 依洗牌後的順序建立四個選項
+    const b = document.createElement('button'); // 選項按鈕
+    b.type = 'button'; // 一般按鈕
+    b.className = 'opt'; // 套用選項樣式
+    b.textContent = 'ABCD'[k] + '．' + qd.opts[orig]; // 例如「A．39」
+    b.addEventListener('click', () => answerQuiz(k, b)); // 點選即作答
+    quizOptsEl.appendChild(b); // 加入容器
+  }); // 結束選項迴圈
+  quizFbEl.className = 'hidden'; // 隱藏回饋
+  quizActionEl.classList.add('hidden'); // 隱藏底部動作按鈕
+  quizLaterEl.classList.remove('hidden'); // 顯示「稍後再答」
+  quizMode = 'none'; // 尚未作答
+} // 結束 renderQuiz
+
+function openQuiz(i) { // 開啟第 i 題的答題視窗
+  quizOpen = true; // 進入答題狀態
+  quizIdx = i; // 記錄題目
+  quizOrder = shuffledIndexes(4); // 隨機打亂四個選項
+  quizLocked = false; // 允許作答
+  route = []; // 停止自動行走
+  marker.visible = false; // 隱藏目的地標記
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 取消其他輸入焦點
+  renderQuiz(); // 畫出題目
+  quizEl.classList.remove('hidden'); // 顯示視窗
+} // 結束 openQuiz
+
+function closeQuiz(showInfo) { // 關閉答題視窗；showInfo 為 true 時接著顯示地點說明
+  quizOpen = false; // 離開答題狀態
+  quizEl.classList.add('hidden'); // 隱藏視窗
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 取消按鈕焦點，讓鍵盤回到遊戲
+  if (showInfo) showInfoFor = quizIdx; // 答對後顯示這個地點的說明
+  else stampObjs[quizIdx].armed = false; // 沒答完就關閉：要先離開圓圈才會再次出題
+} // 結束 closeQuiz
+
+function answerQuiz(k, btn) { // 玩家選了第 k 個選項
+  if (quizLocked) return; // 已作答就不重複處理
+  quizLocked = true; // 鎖定本次作答
+  const qd = QUESTIONS[quizIdx]; // 目前題目資料
+  const correct = quizOrder[k] === qd.ans; // 是否答對
+  const mark = document.createElement('span'); // 選項右側的符號
+  mark.className = 'mark'; // 套用符號樣式
+  mark.textContent = correct ? '✓' : '✗'; // 答對打勾、答錯打叉
+  btn.appendChild(mark); // 放到被點選的選項上
+  btn.classList.add(correct ? 'right' : 'wrong'); // 選項變綠或變紅
+  quizOptsEl.querySelectorAll('.opt').forEach((b) => { b.disabled = true; }); // 作答後停用所有選項
+  quizFbEl.className = correct ? 'ok' : 'bad'; // 回饋文字顏色
+  quizLaterEl.classList.add('hidden'); // 作答後隱藏「稍後再答」
+  quizActionEl.classList.remove('hidden'); // 顯示底部動作按鈕
+  if (correct) { // 答對
+    quizFbEl.textContent = '✓ 答對了！' + qd.exp; // 打勾與解析
+    quizActionEl.textContent = '繼續'; // 按鈕文字
+    quizMode = 'next'; // 按下後關閉視窗
+    if (!stampObjs[quizIdx].wrong) firstTryCount += 1; // 這題第一次作答就答對時累加
+    solvedQueue.push(quizIdx); // 通知主迴圈：這個地點的圓圈要變實心
+  } else { // 答錯
+    stampObjs[quizIdx].wrong = true; // 記錄答錯（進度面板會顯示打叉）
+    quizFbEl.textContent = '✗ 答錯了，再想一想！'; // 打叉與提示
+    quizActionEl.textContent = '再試一次'; // 按鈕文字
+    quizMode = 'retry'; // 按下後重新出題
+  } // 結束對錯判斷
+} // 結束 answerQuiz
+
+quizActionEl.addEventListener('click', () => { // 按下底部動作按鈕
+  if (quizMode === 'next') { closeQuiz(true); } // 答對：關閉視窗並顯示說明
+  else if (quizMode === 'retry') { quizOrder = shuffledIndexes(4); quizLocked = false; renderQuiz(); } // 答錯：重新洗牌後再答一次
+}); // 結束動作按鈕
+quizLaterEl.addEventListener('click', () => closeQuiz(false)); // 稍後再答：關閉視窗
+
+document.addEventListener('keydown', (e) => { // 答題時的鍵盤快捷鍵
+  if (!quizOpen) return; // 沒在答題就忽略
+  if (e.key === 'Escape') { // 按 Esc
+    if (quizMode === 'next') closeQuiz(true); // 已答對：等同「繼續」
+    else if (quizMode === 'none') closeQuiz(false); // 尚未作答：等同「稍後再答」
+    return; // 處理完畢
+  } // 結束 Esc
+  if (quizLocked) return; // 已作答就不再接受選項快捷鍵
+  const k = '1234'.indexOf(e.key) >= 0 ? '1234'.indexOf(e.key) : 'abcd'.indexOf(e.key.toLowerCase()); // 數字 1~4 或字母 A~D 對應選項
+  if (k >= 0) { const b = quizOptsEl.children[k]; if (b) answerQuiz(k, b); } // 找到選項就作答
+}); // 結束 keydown
+
+// ===================== 晝夜切換（按 N） ===================== // 區段標題
+const DAY = { // 白天的顏色設定
+  bg: new THREE.Color(0xdff3f5), // 白天天空色
+  hemiSky: new THREE.Color(0xffffff), // 白天半球光的天空色
+  hemiGround: new THREE.Color(0x9fd8e0), // 白天半球光的地面反射色
+  sun: new THREE.Color(0xfff1dc), // 白天太陽光色
+  water: new THREE.Color(0x9bdce6) // 白天水面色
+}; // 結束 DAY
+const NIGHT = { // 夜晚的顏色設定
+  bg: new THREE.Color(0x0e1a3a), // 夜空深藍色
+  hemiSky: new THREE.Color(0x6f86c9), // 夜晚半球光的天空色（偏藍）
+  hemiGround: new THREE.Color(0x1b2b4d), // 夜晚半球光的地面反射色
+  sun: new THREE.Color(0x8fa8ff), // 月光冷藍色
+  water: new THREE.Color(0x4aa3c4) // 夜晚水面色（會再被燈光壓暗）
+}; // 結束 NIGHT
+let nightTarget = 0; // 目標狀態：0 白天、1 夜晚
+let nightT = 0; // 目前的晝夜混合量（0 ~ 1），會平滑追向目標
+
+function applyNight(k) { // 依混合量 k 套用天空、燈光、水面與路燈
+  const L = THREE.MathUtils.lerp; // 線性內插的簡寫
+  scene.background.copy(DAY.bg).lerp(NIGHT.bg, k); // 天空由淡青白漸變成深藍
+  hemi.color.copy(DAY.hemiSky).lerp(NIGHT.hemiSky, k); // 半球光天空色漸變
+  hemi.groundColor.copy(DAY.hemiGround).lerp(NIGHT.hemiGround, k); // 半球光地面色漸變
+  hemi.intensity = L(0.8, 0.55, k); // 環境光變弱
+  sun.color.copy(DAY.sun).lerp(NIGHT.sun, k); // 太陽光漸變成冷藍月光
+  sun.intensity = L(1.7, 0.55, k); // 主光變弱（仍保留柔和陰影）
+  water.material.color.copy(DAY.water).lerp(NIGHT.water, k); // 水面顏色漸變
+  lampHeads.forEach((b) => { b.material.emissiveIntensity = L(0.25, 2.6, k); }); // 路燈燈泡由微亮變成明亮發光
+  lampLights.forEach((l) => { l.intensity = L(0, 16, k); l.distance = 9; }); // 路燈的點光源只在夜晚照亮周圍地面
+} // 結束 applyNight
+
+// ===================== p5.js 實例模式：主迴圈 ===================== // 區段標題
+new p5((p) => { // 以實例模式建立 p5，p 為 p5 實例（不污染全域）
+  p.setup = () => { // p5 的初始化函式
+    const cnv = p.createCanvas(window.innerWidth, window.innerHeight); // 建立與視窗等大的 p5 畫布，用來畫 2D 介面
+    cnv.style('position', 'fixed'); // 固定在視窗上
+    cnv.style('left', '0'); // 靠左
+    cnv.style('top', '0'); // 靠上
+    cnv.style('pointer-events', 'none'); // 不攔截滑鼠，點擊會穿透到 three.js 畫布
+  }; // 結束 setup
+
+  p.windowResized = () => { // 視窗大小改變時
+    p.resizeCanvas(window.innerWidth, window.innerHeight); // 同步調整 p5 畫布
+  }; // 結束 windowResized
+
+  p.keyPressed = () => { // 按下按鍵時（只觸發一次，不會因按住而連續切換）
+    if (document.activeElement && document.activeElement.id === 'nickname') return; // 正在輸入暱稱時，不處理快捷鍵
+    if (quizOpen) return; // 答題中不切換日夜
+    if (p.keyCode === 67) { // 按 C 開啟聊天輸入
+      const text = prompt('輸入聊天文字'); // 顯示瀏覽器聊天輸入視窗
+      if (text) MP.chat(text.trim().slice(0, 80)); // 送出最多 80 字的聊天訊息
+      return; // 聊天完成後結束按鍵處理
+    } // 結束聊天按鍵處理
+    if (p.keyCode === 78) nightTarget = nightTarget ? 0 : 1; // 按 N 在白天與夜晚之間切換
+  }; // 結束 keyPressed
+
+  p.draw = () => { // p5 的主迴圈，每一幀自動呼叫
+    const dt = Math.min(p.deltaTime / 1000, 0.05); // 幀間隔（秒），設上限避免切換分頁回來時瞬移
+    const t = p.millis() / 1000; // 程式啟動後經過的秒數
+
+    // ---- 1. 讀取鍵盤，並換算成斜視角的世界方向 ---- // 區塊說明
+    let ix = 0; // 螢幕左右輸入（右為正）
+    let iz = 0; // 螢幕上下輸入（上為正）
+    if (p.keyIsDown(p.LEFT_ARROW) || p.keyIsDown(65)) ix -= 1; // 左方向鍵或 A
+    if (p.keyIsDown(p.RIGHT_ARROW) || p.keyIsDown(68)) ix += 1; // 右方向鍵或 D
+    if (p.keyIsDown(p.UP_ARROW) || p.keyIsDown(87)) iz += 1; // 上方向鍵或 W
+    if (p.keyIsDown(p.DOWN_ARROW) || p.keyIsDown(83)) iz -= 1; // 下方向鍵或 S
+    if (document.activeElement && document.activeElement.id === 'nickname') { ix = 0; iz = 0; } // 正在輸入暱稱時，WASD 不移動角色
+    if (quizOpen) { ix = 0; iz = 0; route = []; marker.visible = false; } // 答題中角色停在原地
+    camera.getWorldDirection(camDir); // 取得攝影機朝向
+    fwd.set(camDir.x, 0, camDir.z).normalize(); // 投影到地面，就是螢幕「上」的方向
+    right.set(-fwd.z, 0, fwd.x); // 由前方與上方向量外積得到螢幕「右」的方向
+    moveDir.set(0, 0, 0).addScaledVector(right, ix).addScaledVector(fwd, iz); // 把螢幕輸入合成世界方向
+    const keyActive = moveDir.lengthSq() > 0; // 是否有按方向鍵
+    if (keyActive) { // 有按鍵就以鍵盤為主
+      moveDir.normalize(); // 斜向移動不加速
+      route = []; // 取消自動行走
+      marker.visible = false; // 隱藏目的地標記
+    } // 結束鍵盤判斷
+
+    // ---- 2. 沒按鍵時，沿路徑自動行走 ---- // 區塊說明
+    let auto = false; // 是否正在自動行走
+    if (!keyActive && route.length) { // 有路徑就往下一個途經點走
+      auto = true; // 標記為自動行走
+      const wp = route[0]; // 下一個途經點
+      const ddx = wp.x - ppos.x; // 到途經點的 x 距離
+      const ddz = wp.z - ppos.z; // 到途經點的 z 距離
+      const dd = Math.hypot(ddx, ddz); // 直線距離
+      if (dd < (route.length > 1 ? 0.2 : 0.06)) { // 抵達途經點
+        route.shift(); // 移除這個途經點
+        if (!route.length) { marker.visible = false; auto = false; } // 抵達終點就隱藏標記
+      } else { // 還沒到
+        moveDir.set(ddx / dd, 0, ddz / dd); // 朝途經點前進
+      } // 結束抵達判斷
+    } // 結束自動行走判斷
+
+    // ---- 3. 移動、碰撞、沿邊滑動 ---- // 區塊說明
+    let moved = 0; // 本幀實際移動距離
+    if (moveDir.lengthSq() > 0) { // 有移動意圖
+      let step = SPEED * dt; // 本幀預計移動距離
+      if (auto) step = Math.min(step, Math.hypot(route[0].x - ppos.x, route[0].z - ppos.z)); // 自動行走時不要衝過頭
+      const np = { x: ppos.x + moveDir.x * step, z: ppos.z + moveDir.z * step }; // 預計的新位置
+      const hit = settle(np); // 修正：貼著平台邊緣滑、被障礙物推開
+      if (hit && auto) { // 自動行走撞到障礙物時，額外沿切線繞過去
+        let tx = -hit.z; // 切線方向 x（法線轉 90 度）
+        let tz = hit.x; // 切線方向 z
+        if (tx * moveDir.x + tz * moveDir.z < 0) { tx = -tx; tz = -tz; } // 選擇與前進方向同側的切線
+        np.x += tx * step * 0.8; // 沿切線多走一點
+        np.z += tz * step * 0.8; // 沿切線多走一點
+        settle(np); // 再修正一次，避免繞進別的障礙或水裡
+      } // 結束切線輔助
+      moved = Math.hypot(np.x - ppos.x, np.z - ppos.z); // 實際移動距離
+      ppos.x = np.x; // 更新邏輯位置 x
+      ppos.z = np.z; // 更新邏輯位置 z
+      if (auto) { // 自動行走的卡住偵測
+        stuckT = moved < step * 0.25 ? stuckT + dt : 0; // 幾乎沒前進就累積計時
+        if (stuckT > 0.6) { route = []; marker.visible = false; stuckT = 0; } // 卡太久就放棄這次目的地
+      } // 結束卡住偵測
+      let d = Math.atan2(moveDir.x, moveDir.z) - player.rotation.y; // 目標朝向與目前朝向的差
+      d = Math.atan2(Math.sin(d), Math.cos(d)); // 正規化到 -π ~ π，取最短轉向
+      player.rotation.y += d * (1 - Math.exp(-dt * 14)); // 平滑轉身
+    } else { // 沒有移動意圖
+      stuckT = 0; // 重設卡住計時
+    } // 結束移動判斷
+
+    // ---- 4. 手腳擺動與身體彈跳 ---- // 區塊說明
+    const moving = moved > 1e-4; // 這一幀有沒有真的移動
+    blend += ((moving ? 1 : 0) - blend) * (1 - Math.exp(-dt * 10)); // 平滑切換站立與走路
+    if (moving) walkPhase += dt * WALK_RATE; // 移動時才推進擺動相位
+    const u = player.userData; // 取出關節資料
+    const sw = Math.sin(walkPhase) * 0.7 * blend; // 擺動角度
+    u.legs[0].rotation.x = sw; // 一條腿
+    u.legs[1].rotation.x = -sw; // 另一條腿反向
+    u.arms[0].rotation.x = -sw; // 同側的手與腿反向
+    u.arms[1].rotation.x = sw; // 另一隻手
+    u.headG.rotation.z = Math.sin(walkPhase * 0.5) * 0.05 * blend; // 頭輕輕晃動
+    player.position.set(ppos.x, PLAYER_Y + Math.abs(Math.sin(walkPhase)) * 0.04 * blend, ppos.z); // 同步模型位置並加上彈跳
+    MP.move(ppos.x, ppos.z, player.rotation.y); // 回報本機角色位置與面向給多人伺服器
+
+    // ---- 5. 攝影機平滑跟隨 ---- // 區塊說明
+    const k = 1 - Math.exp(-dt * 4); // 與幀率無關的平滑係數
+    camFocus.x += (ppos.x - camFocus.x) * k; // 注視點 x 追向玩家
+    camFocus.z += (ppos.z - camFocus.z) * k; // 注視點 z 追向玩家
+    camera.position.copy(camFocus).add(CAM_OFFSET); // 保持固定的斜俯視偏移
+    camera.lookAt(camFocus); // 看向注視點
+    camera.updateMatrixWorld(); // 立即更新矩陣，讓標籤投影與本幀畫面同步
+
+    // ---- 5.5 答題：處理答對、走進圓圈就出題 ---- // 區塊說明
+    while (solvedQueue.length) { // 處理剛答對的題目
+      const si = solvedQueue.shift(); // 取出集章點索引
+      const so = stampObjs[si]; // 對應的場景物件
+      if (so.stamped) continue; // 已處理過就略過
+      so.stamped = true; // 標記為已答對
+      so.wrong = false; // 清除答錯記號
+      so.t0 = t; // 記錄答對時間（做彈出動畫）
+      so.ringMat.color.set(ORANGE); // 圓環維持亮橘色
+      so.fillMat.color.set(ORANGE); // 圓面維持亮橘色
+      so.fillMat.opacity = 1; // 圓面變成不透明：空心圓變成實心圓
+      stampCount += 1; // 進度加一
+      MP.progress(stampCount, firstTryCount); // 回報答對題數與第一次答對題數
+    } // 結束答對佇列
+    if (showInfoFor >= 0) { infoIdx = showInfoFor; infoUntil = t + 6; showInfoFor = -1; } // 關閉答題視窗後，下方顯示這個地點的說明
+    if (stampCount === stamps.length && completeAt < 0 && !quizOpen) { completeAt = t; spawnConfetti(p); } // 全部答對且關閉視窗後，顯示完成訊息並灑彩帶
+    stamps.forEach((s, i) => { // 逐一檢查每個圓圈
+      const o = stampObjs[i]; // 對應的場景物件
+      const dist = Math.hypot(ppos.x - s.x, ppos.z - s.z); // 角色到圓圈中心的距離
+      if (dist < STAMP_TRIGGER) { // 角色走進圓圈
+        if (!o.stamped) { // 還沒答對
+          if (o.armed && !quizOpen) openQuiz(i); // 走進圓圈就出題（若關閉過，要先離開圓圈才會再出題）
+        } else { // 已答對
+          infoIdx = i; // 顯示這個地點的說明
+          infoUntil = t + 6; // 離開圓圈後仍保留 6 秒
+        } // 結束答對判斷
+      } else if (dist > STAMP_TRIGGER + 0.3) { // 角色已離開圓圈
+        o.armed = true; // 重新啟用出題
+      } // 結束距離判斷
+      const age = t - o.t0; // 距離答對經過的時間
+      const pop = o.stamped ? 1 + 0.5 * Math.max(0, 1 - age / 0.5) : 1 + 0.05 * Math.sin(t * 3 + i); // 答對時彈出，未答對時輕微脈動
+      o.g.scale.setScalar(pop); // 套用縮放
+    }); // 結束 forEach
+
+    // ---- 6. 場景其他動畫與繪製 ---- // 區塊說明
+    updatePet(dt, t); // 更新寵物跟隨與動畫
+    nightT += (nightTarget - nightT) * (1 - Math.exp(-dt * 2.5)); // 晝夜混合量平滑追向目標
+    applyNight(nightT); // 套用天空、燈光與路燈
+    marker.scale.setScalar(1 + 0.15 * Math.sin(t * 6)); // 目的地標記脈動
+    animateWalk(t); // 更新其他自動行走人物的手腳擺動
+    foams.forEach((f, i) => { // 讓每個水波圈輕輕呼吸
+      const s = 1 + 0.025 * Math.sin(t * 1.2 + i * 1.7); // 計算縮放比例
+      f.scale.set(s, 1, s); // 套用水平縮放
+      f.material.opacity = (0.3 + 0.1 * Math.sin(t * 1.2 + i * 1.7)) * (1 - 0.6 * nightT); // 同步改變透明度，夜晚再調暗
+    }); // 結束 forEach
+    renderer.render(scene, camera); // 以 three.js 繪製畫面
+    drawOverlay(p, t, dt); // 用 p5 畫標籤、集章進度、地點說明與完成訊息
+  }; // 結束 draw
+}); // 結束 p5 實例
+
+</script> <!-- 主程式結束 -->
+</body> <!-- 文件主體結束 -->
+</html> <!-- 文件結束 -->
